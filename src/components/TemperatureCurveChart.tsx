@@ -194,7 +194,10 @@ export function TemperatureCurveChart({
                 aria-hidden
               >
                 {hour ? (
-                  <Icon name={hour.icon} />
+                  <Icon
+                    name={hour.icon}
+                    className={styles.iconGlyph}
+                  />
                 ) : (
                   <span className={styles.placeholder} />
                 )}

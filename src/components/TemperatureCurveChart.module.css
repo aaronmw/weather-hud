@@ -77,7 +77,7 @@
 .temperature {
   position: absolute;
   left: 50%;
-  translate: -50% 0;
+  transform: translateX(-50%);
   line-height: 1;
 }
 
@@ -87,9 +87,10 @@
   font-size: var(--hour-size);
 }
 
-.hour.circle {
-  width: var(--hour-box);
-  height: var(--hour-box);
+.hour.circle,
+.icon.circle {
+  width: var(--circle-size);
+  height: var(--circle-size);
   padding: 0;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
@@ -122,7 +123,7 @@
 .temperature {
   --circle-size: var(--temp-box);
   top: 50%;
-  translate: -50% calc(-100% - 0.4em - var(--label-clearance));
+  transform: translate(-50%, calc(-100% - 0.4em - var(--label-clearance)));
   font-size: var(--temp-size);
   font-weight: 600;
   white-space: nowrap;
@@ -130,7 +131,7 @@
 }
 
 .chart[data-position='below'] .temperature {
-  translate: -50% calc(0.4em + var(--label-clearance));
+  transform: translate(-50%, calc(0.4em + var(--label-clearance)));
 }
 
 .line {
@@ -153,6 +154,13 @@
   font-size: var(--icon-size);
 }
 
+.iconGlyph {
+  display: flex;
+  height: 1em;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Leave room between an endpoint icon and the hour or air-quality row. */
 .chart[data-icons='opposite'] {
   --icon-space-below: calc(1.25 * var(--icon-growth));
@@ -167,11 +175,11 @@
 
 .chart[data-icons='opposite'] .icon {
   bottom: auto;
-  translate: -50% calc(0.25em + var(--half-stroke));
+  transform: translate(-50%, calc(0.25em + var(--half-stroke)));
 }
 
 .chart[data-icons='opposite'][data-position='below'] .icon {
-  translate: -50% calc(-100% - 0.25em - var(--half-stroke));
+  transform: translate(-50%, calc(-100% - 0.25em - var(--half-stroke)));
 }
 
 .chart[data-icons='marker'] {
@@ -185,7 +193,7 @@
 
 .chart[data-icons='marker'] .icon {
   bottom: auto;
-  translate: -50% -50%;
+  transform: translate(-50%, -50%);
   --circle-size: calc(2 * var(--marker-radius));
   font-size: var(--marker-radius);
 }
