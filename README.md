@@ -20,7 +20,7 @@ browser. The dotfiles-managed router proxies it to strict upstream
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The HUD uses Ubuntu Condensed by default and serves the font locally through [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts).
 
 ## Learn More
 
@@ -30,6 +30,10 @@ To learn more about Next.js, take a look at the following resources:
 - [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+
+## Development panel
+
+The gear opens the same `@aaronmw/dev-panel` used by Three Dee Blocks and Pong. Local development uses the built package in a sibling `../dev-panel` checkout. For a worktree, set `DEV_PANEL_PATH` in `.env.development.local` to that checkout’s absolute path. Its `dist/index.js` and `dist/panel.css` must exist when Next starts. The HUD can build and run without the private package.
 
 ## Deploy on Netlify
 

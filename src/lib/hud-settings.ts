@@ -1,0 +1,234 @@
+import { useSyncExternalStore } from 'react'
+import type {
+  IconPosition,
+  LabelPosition,
+} from '@/components/TemperatureCurveChart'
+import { NUM_FORECASTED_HOURS } from './config'
+import { defaultAppearance, hudSizeRange } from './hud-appearance'
+
+const storageKey = 'weather-hud:dev-settings:v1'
+const hours = NUM_FORECASTED_HOURS + 1
+const defaults = {
+  appearance: defaultAppearance,
+  selectedHour: 0,
+  temperatureOffsets: Array<number>(hours).fill(0),
+  aqiOffsets: Array<number>(hours).fill(0),
+  conditionCodeOverrides: Array<string | null>(hours).fill(null),
+  labelPosition: 'below' as LabelPosition,
+  iconPosition: 'marker' as IconPosition,
+  hideRepeatedIcons: true,
+  lineThickness: 32,
+  markerJoinRounding: 100,
+  smoothing: 100,
+  textShadow: '0px 5px 20px rgba(0,0,0,0.5)',
+}
+
+type Settings = typeof defaults
+type Patch = Partial<Settings>
+
+function record(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
+function numberIn(value: unknown, min: number, max: number, fallback: number) {
+  return typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= min &&
+    value <= max
+    ? value
+    : fallback
+}
+
+function choice<T extends string>(
+  value: unknown,
+  choices: readonly T[],
+  fallback: T,
+): T {
+  return choices.includes(value as T) ? (value as T) : fallback
+}
+
+function offsets(value: unknown, limit: number) {
+  return Array.from({ length: hours }, (_, i) =>
+    numberIn(Array.isArray(value) ? value[i] : undefined, -limit, limit, 0),
+  )
+}
+
+// Convert the original vh / column-width sizes once, at the viewport where
+// the settings are first opened. Subsequent resizes keep the chosen pixels.
+function legacyPixelSizes(
+  appearance: Record<string, unknown>,
+  marker: boolean,
+) {
+  const column = window.innerWidth / hours
+  const height = window.innerHeight
+  const pixels = (
+    key: 'hourSize' | 'tempSize' | 'conditionIconSize',
+    base: number,
+  ) => {
+    const percent = numberIn(appearance[key], 50, 150, NaN)
+    if (!Number.isFinite(percent)) return defaultAppearance[key]
+    const size = Math.round((base * percent) / 100)
+    return Math.min(hudSizeRange.max, Math.max(hudSizeRange.min, size))
+  }
+  return {
+    hourSize: pixels('hourSize', Math.min(height * 0.036, column * 0.24)),
+    tempSize: pixels('tempSize', Math.min(height * 0.085, column * 0.37)),
+    conditionIconSize: pixels(
+      'conditionIconSize',
+      marker
+        ? Math.min(height * 0.07, column * 0.32)
+        : Math.min(height * 0.15, column * 0.5),
+    ),
+  }
+}
+
+function restore(saved: Record<string, unknown>): Settings {
+  const a = record(saved.appearance)
+  const d = defaults.appearance
+  const sizes =
+    a.sizeUnit === 'px'
+      ? a
+      : legacyPixelSizes(
+          a,
+          saved.iconPosition !== 'bottom' && saved.iconPosition !== 'opposite',
+        )
+  const { min, max } = hudSizeRange
+  const codes = saved.conditionCodeOverrides
+  return {
+    appearance: {
+      sizeUnit: 'px',
+      baseFont:
+        typeof a.baseFont === 'string' && a.baseFont.trim()
+          ? a.baseFont
+          : d.baseFont,
+      hourSize: numberIn(sizes.hourSize, min, max, d.hourSize),
+      tempSize: numberIn(sizes.tempSize, min, max, d.tempSize),
+      hourCircles:
+        typeof a.hourCircles === 'boolean' ? a.hourCircles : d.hourCircles,
+      tempCircles:
+        typeof a.tempCircles === 'boolean' ? a.tempCircles : d.tempCircles,
+      conditionIconSize: numberIn(
+        sizes.conditionIconSize,
+        min,
+        max,
+        d.conditionIconSize,
+      ),
+      iconWeight: choice(
+        a.iconWeight,
+        ['thin', 'light', 'regular', 'solid'],
+        d.iconWeight,
+      ),
+      sharpIcons:
+        typeof a.sharpIcons === 'boolean' ? a.sharpIcons : d.sharpIcons,
+    },
+    selectedHour: Math.trunc(
+      numberIn(saved.selectedHour, 0, hours - 1, defaults.selectedHour),
+    ),
+    temperatureOffsets: offsets(saved.temperatureOffsets, 100),
+    aqiOffsets: offsets(saved.aqiOffsets, 500),
+    conditionCodeOverrides: defaults.conditionCodeOverrides.map((_, i) => {
+      const code = Array.isArray(codes) ? codes[i] : null
+      return typeof code === 'string' && /^\d{2}$/.test(code) ? code : null
+    }),
+    labelPosition: choice(
+      saved.labelPosition,
+      ['above', 'below'],
+      defaults.labelPosition,
+    ),
+    iconPosition: choice(
+      saved.iconPosition,
+      ['bottom', 'opposite', 'marker'],
+      defaults.iconPosition,
+    ),
+    hideRepeatedIcons:
+      typeof saved.hideRepeatedIcons === 'boolean'
+        ? saved.hideRepeatedIcons
+        : defaults.hideRepeatedIcons,
+    lineThickness: numberIn(
+      saved.lineThickness,
+      0,
+      100,
+      defaults.lineThickness,
+    ),
+    smoothing: numberIn(saved.smoothing, 0, 100, defaults.smoothing),
+    markerJoinRounding: numberIn(
+      saved.markerJoinRounding,
+      0,
+      100,
+      defaults.markerJoinRounding,
+    ),
+    textShadow:
+      typeof saved.textShadow === 'string'
+        ? saved.textShadow
+        : defaults.textShadow,
+  }
+}
+
+let current = defaults
+let lastRead: string | null = null
+
+function saveCurrent() {
+  const raw = JSON.stringify(current)
+  window.localStorage.setItem(storageKey, raw)
+  lastRead = raw
+}
+
+function readStorage() {
+  try {
+    const raw = window.localStorage.getItem(storageKey)
+    if (raw !== lastRead) {
+      lastRead = raw
+      current = defaults
+      if (!raw) return
+      const saved = record(JSON.parse(raw))
+      current = restore(saved)
+      if (saved.appearance && record(saved.appearance).sizeUnit !== 'px')
+        saveCurrent()
+    }
+  } catch {
+    // Browser storage can be disabled. In-memory edits still work.
+  }
+}
+
+function subscribe(notify: () => void) {
+  if (process.env.HUD_DEV_PANEL_AVAILABLE !== '1') return () => {}
+  readStorage()
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === storageKey || event.key === null) {
+      readStorage()
+      notify()
+    }
+  }
+  window.addEventListener('storage', onStorage)
+  window.addEventListener(storageKey, notify)
+  return () => {
+    window.removeEventListener('storage', onStorage)
+    window.removeEventListener(storageKey, notify)
+  }
+}
+
+export function useHudSettings() {
+  return useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => defaults,
+  )
+}
+
+export function updateHudSettings(
+  change: Patch | ((previous: Settings) => Patch),
+) {
+  readStorage()
+  current = {
+    ...current,
+    ...(typeof change === 'function' ? change(current) : change),
+  }
+  try {
+    saveCurrent()
+  } catch {
+    // Keep the edit for this session if the browser cannot save it.
+  }
+  window.dispatchEvent(new Event(storageKey))
+}

@@ -1,0 +1,210 @@
+.chart {
+  position: relative;
+  isolation: isolate;
+  --half-stroke: calc(var(--trend-width) / 2);
+  --hour-box: var(--hour-size);
+  --temp-box: var(--temp-size);
+  --hour-growth: max(0px, var(--hour-box) - 3.6vh);
+  /* The temperature box plus its 0.4em gap from the line. */
+  --temp-growth: max(0px, var(--temp-box) + 0.4 * var(--temp-size) - 11.9vh);
+  --icon-growth: max(0px, var(--icon-size) - 15vh);
+  --marker-radius: var(--icon-size);
+  --top-reserve: calc(26% + var(--temp-growth));
+  --bottom-reserve: 25%;
+  --icon-space-above: 0px;
+  --icon-space-below: var(--icon-growth);
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  color: white;
+}
+
+.scenes {
+  /* A one-pixel overlap covers fractional layout and transform rounding. */
+  --bleed-x: calc(100cqw * var(--burn-in-bleed, 0) + 1px);
+  --bleed-y: calc(100cqh * var(--burn-in-bleed, 0) + 1px);
+  position: absolute;
+  inset: calc(-1 * var(--bleed-y)) calc(-1 * var(--bleed-x));
+  display: grid;
+  overflow: hidden;
+  pointer-events: none;
+  background: #102b39;
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+  background-size: auto 100%;
+  background-repeat: repeat-x;
+}
+
+.foreground {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.chart[data-hour-circles] {
+  --hour-box: calc(2.5 * var(--hour-size));
+}
+
+.chart[data-temp-circles] {
+  --temp-box: calc(2 * var(--temp-size));
+}
+
+.columns {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.column {
+  --label-clearance: var(--half-stroke);
+  position: relative;
+  container-type: inline-size;
+  text-align: center;
+  text-shadow: var(--hud-text-shadow);
+}
+
+.hour,
+.icon,
+.airQuality,
+.temperature {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  line-height: 1;
+}
+
+.hour {
+  --circle-size: var(--hour-box);
+  top: 2.2%;
+  font-size: var(--hour-size);
+}
+
+.plot {
+  --top-space: calc(
+    var(--top-reserve) + var(--half-stroke) + var(--hour-growth) +
+      var(--icon-space-above)
+  );
+  --bottom-space: calc(
+    var(--bottom-reserve) + var(--half-stroke) + var(--icon-space-below)
+  );
+  position: absolute;
+  /* Keep some vertical range for the trend even with oversized labels. */
+  inset: min(var(--top-space), max(45%, 90% - var(--bottom-space))) 0
+    min(var(--bottom-space), max(45%, 90% - var(--top-space)));
+  pointer-events: none;
+}
+
+.chart[data-position='below'] {
+  --top-reserve: 17%;
+  --bottom-reserve: calc(34% + var(--temp-growth));
+}
+
+.temperature {
+  --circle-size: var(--temp-box);
+  top: 50%;
+  translate: -50% calc(-100% - 0.4em - var(--label-clearance));
+  font-size: var(--temp-size);
+  font-weight: 600;
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.chart[data-position='below'] .temperature {
+  translate: -50% calc(0.4em + var(--label-clearance));
+}
+
+.line {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.markerDisk {
+  fill: currentColor;
+  r: var(--marker-radius);
+}
+
+.joinClip {
+  r: calc(var(--marker-radius) + var(--join-padding));
+}
+
+.icon {
+  bottom: 6%;
+  font-size: var(--icon-size);
+}
+
+/* Leave room between an endpoint icon and the hour or air-quality row. */
+.chart[data-icons='opposite'] {
+  --icon-space-below: calc(1.25 * var(--icon-growth));
+}
+
+.chart[data-icons='opposite'][data-position='below'] {
+  --top-reserve: 29%;
+  --bottom-reserve: calc(20% + var(--temp-growth));
+  --icon-space-above: calc(1.25 * var(--icon-growth));
+  --icon-space-below: 0px;
+}
+
+.chart[data-icons='opposite'] .icon {
+  bottom: auto;
+  translate: -50% calc(0.25em + var(--half-stroke));
+}
+
+.chart[data-icons='opposite'][data-position='below'] .icon {
+  translate: -50% calc(-100% - 0.25em - var(--half-stroke));
+}
+
+.chart[data-icons='marker'] {
+  --icon-space-above: max(0px, var(--marker-radius) - 7vh);
+  --icon-space-below: var(--icon-space-above);
+}
+
+.chart[data-icons='marker'] .column {
+  --label-clearance: max(var(--marker-radius), var(--half-stroke));
+}
+
+.chart[data-icons='marker'] .icon {
+  bottom: auto;
+  translate: -50% -50%;
+  --circle-size: calc(2 * var(--marker-radius));
+  font-size: var(--marker-radius);
+}
+
+.circle {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: var(--circle-size);
+  padding-inline: 0.25em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: white;
+  color: black;
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+.circle .placeholder {
+  background: rgb(0 0 0 / 12%);
+}
+
+.airQuality {
+  bottom: 0.5%;
+  font-size: min(3vh, 16cqw);
+}
+
+.placeholder {
+  display: inline-block;
+  width: 1.1em;
+  height: 0.65em;
+  border-radius: 0.15em;
+  background: rgb(255 255 255 / 12%);
+}

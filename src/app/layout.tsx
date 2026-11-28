@@ -1,12 +1,12 @@
 import type { Metadata } from 'next'
-import { Inter_Tight } from 'next/font/google'
+import { Ubuntu_Condensed } from 'next/font/google'
 import Script from 'next/script'
 import './globals.css'
 
-const interTight = Inter_Tight({
+const ubuntuCondensed = Ubuntu_Condensed({
   variable: '--font-body',
   subsets: ['latin'],
-  weight: ['400', '600'],
+  weight: '400',
 })
 
 export const metadata: Metadata = {
@@ -31,7 +31,7 @@ export default function RootLayout({
           strategy="afterInteractive"
         />
       </head>
-      <body className={`${interTight.variable} font-semibold antialiased`}>
+      <body className={`${ubuntuCondensed.variable} font-semibold antialiased`}>
         {children}
       </body>
     </html>

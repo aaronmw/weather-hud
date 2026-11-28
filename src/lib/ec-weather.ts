@@ -2,7 +2,7 @@ import { XMLParser } from 'fast-xml-parser'
 
 import { CANMORE_TZ, NUM_FORECASTED_HOURS } from '@/lib/config'
 
-const EC_BASE = 'https://dd.weather.gc.ca/today/citypage_weather'
+const EC_BASE = 'https://dd.weather.gc.ca'
 
 export interface WeatherData {
   location: string
@@ -139,33 +139,44 @@ export function describeIconCode(iconCode: string): string {
   return ICON_CODE_DESCRIPTIONS[iconCode] ?? `Icon ${iconCode}`
 }
 
+async function fetchWeatherXml(
+  siteCode: string,
+  province: string,
+  now: number,
+) {
+  const suffix = `_MSC_CitypageWeather_${siteCode}_en.xml`
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const utc = new Date(now - attempt * 3_600_000).toISOString()
+    const day = utc.slice(0, 10).replaceAll('-', '')
+    const directory = `${EC_BASE}/${day}/WXO-DD/citypage_weather/${province}/${utc.slice(11, 13)}/`
+    const dirRes = await fetch(directory)
+    if (dirRes.status === 404) continue
+    if (!dirRes.ok)
+      throw new Error(`Weather directory returned HTTP ${dirRes.status}`)
+    const dirHtml = await dirRes.text()
+    const files = dirHtml.matchAll(
+      /href="(\d{8}T\d{6}\.\d+Z_MSC_CitypageWeather_s\d+_en\.xml)"/g,
+    )
+    let latest = ''
+    for (const [, file] of files) {
+      if (file.endsWith(suffix) && file > latest) latest = file
+    }
+    if (!latest) continue
+    const xmlRes = await fetch(directory + latest)
+    if (xmlRes.status === 404) continue
+    if (!xmlRes.ok)
+      throw new Error(`Weather file returned HTTP ${xmlRes.status}`)
+    return xmlRes.text()
+  }
+  throw new Error(`Weather file not found for ${siteCode} in ${province}`)
+}
+
 export async function fetchWeather(
   siteCode: string,
   province: string,
 ): Promise<WeatherData> {
-  const base = `${EC_BASE}/${province}`
-  const siteRegex = new RegExp(
-    `(\\d{8}T\\d{6}\\.\\d+Z_MSC_CitypageWeather_${siteCode}_en\\.xml)`,
-  )
-
-  let hour = new Date().getUTCHours()
-  let filename: string | undefined
-
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const h = hour.toString().padStart(2, '0')
-    const dirRes = await fetch(`${base}/${h}/`)
-    const dirHtml = await dirRes.text()
-    filename = dirHtml.match(siteRegex)?.[1]
-    if (filename) break
-    hour = (hour - 1 + 24) % 24
-  }
-
-  if (!filename)
-    throw new Error(`Weather file not found for ${siteCode} in ${province}`)
-  const h = hour.toString().padStart(2, '0')
-
-  const xmlRes = await fetch(`${base}/${h}/${filename}`)
-  const xml = await xmlRes.text()
+  const now = Date.now()
+  const xml = await fetchWeatherXml(siteCode, province, now)
   const parser = new XMLParser({ ignoreAttributes: false })
   const doc = parser.parse(xml) as Record<string, unknown>
 
@@ -178,15 +189,13 @@ export async function fetchWeather(
     (locationObj?.province as Record<string, unknown>) ?? locationObj?.province,
   )
   const current = siteData?.currentConditions as
-    | Record<string, unknown>
-    | undefined
+    Record<string, unknown> | undefined
   const currentCondition = usableCondition(extractText(current?.condition))
   const currentIcon = extractText(current?.iconCode)
   const currentIconCode =
     currentCondition && currentIcon ? String(currentIcon).padStart(2, '0') : ''
   const forecastGroup = siteData?.forecastGroup as
-    | Record<string, unknown>
-    | undefined
+    Record<string, unknown> | undefined
   const forecasts = forecastGroup?.forecast
   const forecastList = Array.isArray(forecasts)
     ? forecasts
@@ -268,8 +277,7 @@ export async function fetchWeather(
     if (isDayPeriod && dayForecasts.length < 7) {
       const nextF = forecastList[i + 1] as Record<string, unknown> | undefined
       const nextTemps = nextF?.temperatures as
-        | Record<string, unknown>
-        | undefined
+        Record<string, unknown> | undefined
       const nextTempList = nextTemps?.temperature
       const nextTempArr = Array.isArray(nextTempList)
         ? nextTempList
@@ -312,8 +320,7 @@ export async function fetchWeather(
 
   let todayHighTime: string | null = null
   const hourlyGroup = siteData?.hourlyForecastGroup as
-    | Record<string, unknown>
-    | undefined
+    Record<string, unknown> | undefined
   const forecastIssueLocal = (hourlyGroup ?? forecastGroup)?.dateTime
   const issueDateTimes = Array.isArray(forecastIssueLocal)
     ? forecastIssueLocal
@@ -344,8 +351,7 @@ export async function fetchWeather(
   for (const h of hourlies) {
     const ho = h as Record<string, unknown>
     const dtUtc = (ho['@_dateTimeUTC'] ?? ho['dateTimeUTC']) as
-      | string
-      | undefined
+      string | undefined
     if (!dtUtc || dtUtc.length < 12) continue
     const y = parseInt(dtUtc.slice(0, 4), 10)
     const m = parseInt(dtUtc.slice(4, 6), 10) - 1
@@ -380,7 +386,9 @@ export async function fetchWeather(
     })
   }
 
-  const hourlyForecast = parsedHourlies.slice(0, NUM_FORECASTED_HOURS)
+  const hourlyForecast = parsedHourlies
+    .filter((hour) => hour.utc.getTime() > now)
+    .slice(0, NUM_FORECASTED_HOURS)
 
   if (todayLocal) {
     const todayHours = parsedHourlies.filter(

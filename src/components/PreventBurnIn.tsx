@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react'
 import { twJoin } from 'tailwind-merge'
 
 const DEFAULT_SCALE_TO = 0.95
@@ -183,12 +183,17 @@ export function PreventBurnIn({
       <div
         ref={surfaceRef}
         className="h-full w-full"
-        style={{
-          scale: scaleTo,
-          translate: '0px 0px',
-          transformOrigin: 'center',
-          willChange: 'scale, translate',
-        }}
+        style={
+          {
+            scale: scaleTo,
+            // At either travel limit, one edge must cover the entire scale gap.
+            // Express that distance in the surface's own (unscaled) coordinates.
+            '--burn-in-bleed': scaleTo > 0 ? Math.max(0, 1 / scaleTo - 1) : 0,
+            translate: '0px 0px',
+            transformOrigin: 'center',
+            willChange: 'scale, translate',
+          } as CSSProperties
+        }
       >
         {children}
       </div>
