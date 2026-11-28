@@ -44,7 +44,6 @@ const hourFormat = new Intl.DateTimeFormat('en-CA', {
   hour: 'numeric',
   hour12: true,
 })
-const hourMs = 3_600_000
 
 function ChartLabel({
   circle,
@@ -122,13 +121,11 @@ export function TemperatureCurveChart({
                   .formatToParts(date)
                   .find((part) => part.type === 'hour')?.value,
           temp: slot.temp,
-          hourIndex: Math.floor(date.getTime() / hourMs),
           iconCode,
           icon,
           isDaylight,
           condition,
           aqi,
-          group: icon + ':' + condition.trim().toLowerCase(),
         }
       },
     )
@@ -140,13 +137,9 @@ export function TemperatureCurveChart({
   const count = hours.length || NUM_FORECASTED_HOURS + 1
   const columns = Array.from({ length: count }, (_, i) => {
     const hour = hours[i]
-    const previous = hours[i - 1]
-    const beginsGroup = hour
-      ? !previous ||
-        hour.group !== previous.group ||
-        hour.hourIndex !== previous.hourIndex + 1
-      : i === 0
-    return { hour, showIcon: !hideRepeatedIcons || beginsGroup }
+    const showIcon =
+      !hideRepeatedIcons || i === 0 || hour?.icon !== hours[i - 1]?.icon
+    return { hour, showIcon }
   })
 
   return (
