@@ -137,7 +137,10 @@ export function TemperatureCurveChart({
     minute,
     iconVariant,
   ])
-  const points = temperaturePoints(hours.map((hour) => hour.temp))
+  const points = temperaturePoints(
+    hours.map((hour) => hour.temp),
+    data?.trendLookaheadTemp,
+  )
   const count = hours.length || NUM_FORECASTED_HOURS + 1
   const columns = Array.from({ length: count }, (_, i) => {
     const hour = hours[i]
@@ -251,11 +254,12 @@ export function TemperatureCurveChart({
           >
             <TemperatureTrendLine
               points={points}
-              markers={
+              markerIndices={
                 iconPosition === 'marker'
-                  ? points.filter((_, i) => columns[i].showIcon)
+                  ? columns.flatMap(({ showIcon }, i) => (showIcon ? [i] : []))
                   : []
               }
+              markerRadius={appearance.conditionIconSize}
               smoothing={smoothing}
               lineThickness={lineThickness}
               markerJoinRounding={markerJoinRounding}

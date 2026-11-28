@@ -12,6 +12,7 @@ export interface HudAppearance {
 }
 
 export const hudSizeRange = { min: 1, max: 512 } as const
+export const maxMarkerJoinRounding = 150
 
 export const defaultAppearance: HudAppearance = {
   sizeUnit: 'px',

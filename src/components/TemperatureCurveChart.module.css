@@ -21,6 +21,7 @@
 }
 
 .scenes {
+  --seam-half-width: min(2.5vw, 48px);
   /* A one-pixel overlap covers fractional layout and transform rounding. */
   --bleed-x: calc(100cqw * var(--burn-in-bleed, 0) + 1px);
   --bleed-y: calc(100cqh * var(--burn-in-bleed, 0) + 1px);
@@ -30,6 +31,38 @@
   overflow: hidden;
   pointer-events: none;
   background: #102b39;
+}
+
+.sceneRun {
+  position: relative;
+  grid-row: 1;
+  overflow: hidden;
+}
+
+.sceneRun[data-blend-left] {
+  margin-left: calc(-1 * var(--seam-half-width));
+  --fade-left: calc(2 * var(--seam-half-width));
+}
+
+.sceneRun[data-blend-right] {
+  margin-right: calc(-1 * var(--seam-half-width));
+}
+
+.sceneRun[data-blend-right]:not([data-base-sky]) {
+  --fade-right: calc(2 * var(--seam-half-width));
+}
+
+.sceneRun[data-blend-left],
+.sceneRun[data-blend-right]:not([data-base-sky]) {
+  --edge-mask: linear-gradient(
+    to right,
+    transparent,
+    black var(--fade-left, 0px),
+    black calc(100% - var(--fade-right, 0px)),
+    transparent
+  );
+  -webkit-mask-image: var(--edge-mask);
+  mask-image: var(--edge-mask);
 }
 
 .sky {
@@ -42,7 +75,8 @@
 .foreground {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  /* Let the line continue through the right-hand burn-in bleed. */
+  clip-path: inset(0 -100% 0 0);
 }
 
 .chart[data-hour-circles] {
@@ -58,6 +92,7 @@
   z-index: 1;
   inset: 0;
   display: grid;
+  overflow: hidden;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -138,15 +173,6 @@
   width: 100%;
   height: 100%;
   overflow: visible;
-}
-
-.markerDisk {
-  fill: currentColor;
-  r: var(--marker-radius);
-}
-
-.joinClip {
-  r: calc(var(--marker-radius) + var(--join-padding));
 }
 
 .icon {

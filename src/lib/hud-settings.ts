@@ -4,7 +4,11 @@ import type {
   LabelPosition,
 } from '@/components/TemperatureCurveChart'
 import { NUM_FORECASTED_HOURS } from './config'
-import { defaultAppearance, hudSizeRange } from './hud-appearance'
+import {
+  defaultAppearance,
+  hudSizeRange,
+  maxMarkerJoinRounding,
+} from './hud-appearance'
 
 const storageKey = 'weather-hud:dev-settings:v1'
 const hours = NUM_FORECASTED_HOURS + 1
@@ -162,7 +166,7 @@ function restore(saved: Record<string, unknown>): Settings {
     markerJoinRounding: numberIn(
       saved.markerJoinRounding,
       0,
-      100,
+      maxMarkerJoinRounding,
       defaults.markerJoinRounding,
     ),
     textShadow:

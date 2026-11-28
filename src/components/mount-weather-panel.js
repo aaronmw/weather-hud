@@ -2,7 +2,7 @@
 import { mountPanel } from '@aaronmw/dev-panel'
 import '@aaronmw/dev-panel/style.css'
 import { NUM_FORECASTED_HOURS } from '@/lib/config'
-import { hudSizeRange } from '@/lib/hud-appearance'
+import { hudSizeRange, maxMarkerJoinRounding } from '@/lib/hud-appearance'
 import { mountGoogleFontPicker } from './google-font-picker'
 
 /**
@@ -151,7 +151,7 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           id: 'marker-join-rounding',
           label: 'Marker join rounding',
           min: 0,
-          max: 100,
+          max: maxMarkerJoinRounding,
           step: 1,
           unit: '%',
           get: () => model().markerJoinRounding,

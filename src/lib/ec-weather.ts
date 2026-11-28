@@ -20,6 +20,7 @@ export interface WeatherData {
   uvIndexTodayHigh: number | null
   sevenDayForecast: DayForecast[]
   hourlyForecast: HourlyForecast[]
+  trendLookaheadTemp?: number
 }
 
 export interface DayForecast {
@@ -386,9 +387,10 @@ export async function fetchWeather(
     })
   }
 
-  const hourlyForecast = parsedHourlies
-    .filter((hour) => hour.utc.getTime() > now)
-    .slice(0, NUM_FORECASTED_HOURS)
+  const futureHours = parsedHourlies.filter((hour) => hour.utc.getTime() > now)
+  const hourlyForecast = futureHours.slice(0, NUM_FORECASTED_HOURS)
+  const lastShown = hourlyForecast[NUM_FORECASTED_HOURS - 1]
+  const following = futureHours[NUM_FORECASTED_HOURS]
 
   if (todayLocal) {
     const todayHours = parsedHourlies.filter(
@@ -454,5 +456,11 @@ export async function fetchWeather(
     uvIndexTodayHigh,
     sevenDayForecast: dayForecasts,
     hourlyForecast,
+    trendLookaheadTemp:
+      following &&
+      lastShown &&
+      following.utc.getTime() - lastShown.utc.getTime() === 3_600_000
+        ? following.temp
+        : undefined,
   }
 }

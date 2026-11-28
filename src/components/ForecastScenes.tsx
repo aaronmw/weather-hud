@@ -259,11 +259,14 @@ const SCENE_LAYERS = {
   },
 } satisfies Record<string, SceneLayerDefinition>
 
-const ORDERED_SCENE_LAYERS = [
+const BASE_SKIES: SceneLayerDefinition[] = [
   SCENE_LAYERS.night,
   SCENE_LAYERS.day,
-  SCENE_LAYERS.lensFlare,
   SCENE_LAYERS.dayCloudy,
+]
+
+const WEATHER_EFFECTS = [
+  SCENE_LAYERS.lensFlare,
   SCENE_LAYERS.clouds,
   SCENE_LAYERS.skyStormy,
   SCENE_LAYERS.rain,
@@ -300,7 +303,7 @@ function getColumnSceneRuns(labelData: SceneHour[]): ColumnSceneRun[] {
     return new Set(getColumnSceneLayers(label).map((layer) => layer.id))
   })
 
-  return ORDERED_SCENE_LAYERS.flatMap((layer) => {
+  function runsFor(layer: SceneLayerDefinition) {
     const runs: ColumnSceneRun[] = []
     let index = 0
     while (index < layerSets.length) {
@@ -319,7 +322,13 @@ function getColumnSceneRuns(labelData: SceneHour[]): ColumnSceneRun[] {
       index += 1
     }
     return runs
-  })
+  }
+
+  // An incoming sky fades over the previous, fully opaque sky.
+  const skies = BASE_SKIES.flatMap(runsFor).sort(
+    (a, b) => a.startIndex - b.startIndex,
+  )
+  return [...skies, ...WEATHER_EFFECTS.flatMap(runsFor)]
 }
 
 export function ForecastScenes({
@@ -340,7 +349,10 @@ export function ForecastScenes({
       {getColumnSceneRuns(hours).map(({ layer, startIndex, endIndex }) => (
         <div
           key={`${layer.id}-${startIndex}`}
-          className="relative row-start-1 overflow-hidden"
+          className={styles.sceneRun}
+          data-blend-left={startIndex > 0 || undefined}
+          data-blend-right={endIndex < hours.length - 1 || undefined}
+          data-base-sky={BASE_SKIES.includes(layer) || undefined}
           style={{
             gridColumnStart: startIndex === 0 ? 1 : startIndex + 2,
             gridColumnEnd: endIndex === hours.length - 1 ? -1 : endIndex + 3,
