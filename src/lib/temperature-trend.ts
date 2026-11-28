@@ -3,16 +3,21 @@ export interface TrendPoint {
   y: number
 }
 
+export interface TemperaturePoint extends TrendPoint {
+  temperature: number
+}
+
 export function temperaturePoints(
   temperatures: number[],
   lookahead?: number,
-): TrendPoint[] {
+): TemperaturePoint[] {
   if (!temperatures.length) return []
   const high = Math.max(...temperatures)
   const range = high - Math.min(...temperatures)
   const values =
     lookahead === undefined ? temperatures : [...temperatures, lookahead]
   return values.map((temperature, i) => ({
+    temperature,
     x: ((i + 0.5) * 100) / temperatures.length,
     // A flat visible forecast stays centered, even if the following hour changes.
     y: range

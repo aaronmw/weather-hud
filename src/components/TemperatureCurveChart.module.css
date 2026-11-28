@@ -1,7 +1,7 @@
 .chart {
   position: relative;
   isolation: isolate;
-  --half-stroke: calc(var(--trend-width) / 2);
+  --half-stroke: calc(var(--trend-width) / 2 + var(--trend-stroke));
   --hour-number-size: calc(var(--hour-size) * var(--hour-number-scale));
   --hour-box: var(--hour-number-size);
   --temp-box: var(--temp-size);
@@ -147,6 +147,12 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 
+.hour.circle[data-daylight] {
+  --ink: var(--hud-hour-background);
+  --ink-alpha: 1;
+  --backing: var(--hud-hour-foreground);
+}
+
 .hourNumber {
   display: block;
   font-size: var(--hour-number-size);
@@ -239,6 +245,17 @@
 
 .chart[data-icons='marker'] .column {
   --label-clearance: max(calc(var(--icon-box) / 2), var(--half-stroke));
+}
+
+.chart[data-icons='marker'][data-icon-circles] .column {
+  --label-clearance: max(
+    calc(var(--marker-radius) + var(--trend-stroke)),
+    var(--half-stroke)
+  );
+}
+
+.chart[aria-busy='true'][data-icons='marker'] .icon.circle {
+  box-shadow: 0 0 0 var(--trend-stroke) var(--backing);
 }
 
 .chart[data-icons='marker'] .icon {

@@ -5,6 +5,7 @@ import {
   hudSizeRange,
   maxMarkerJoinRounding,
   maxSeamBlend,
+  maxTrendStrokeWidth,
 } from '@/lib/hud-appearance'
 import { hudColorKeys, hudColorTokens, markerPalettes } from '@/lib/hud-colors'
 import { mountGoogleFontPicker } from './google-font-picker'
@@ -130,6 +131,18 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
       fields: [
         {
           kind: 'choice',
+          id: 'trend-color-mode',
+          label: 'Line colour',
+          choices: [
+            { value: 'solid', label: 'Solid' },
+            { value: 'temperature', label: 'By temperature' },
+          ],
+          get: () => model().trendColorMode,
+          set: (trendColorMode) =>
+            model().onAppearanceChange({ trendColorMode }),
+        },
+        {
+          kind: 'choice',
           id: 'label-position',
           label: 'Temperature labels',
           choices: [
@@ -160,6 +173,18 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           unit: 'px',
           get: () => model().lineThickness,
           set: (value) => model().onLineThicknessChange(value),
+        },
+        {
+          kind: 'number',
+          id: 'trend-stroke-width',
+          label: 'Stroke width',
+          min: 0,
+          max: maxTrendStrokeWidth,
+          step: 1,
+          unit: 'px',
+          get: () => model().trendStrokeWidth,
+          set: (trendStrokeWidth) =>
+            model().onAppearanceChange({ trendStrokeWidth }),
         },
       ],
     },

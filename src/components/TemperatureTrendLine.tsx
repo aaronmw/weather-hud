@@ -1,17 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
-import { colorAlpha } from '@/lib/hud-colors'
+import { useEffect, useId, useRef, useState } from 'react'
+import type { HudAppearance } from '@/lib/hud-appearance'
+import type { HudColors } from '@/lib/hud-colors'
 import { markerFillets } from '@/lib/marker-fillets'
 import {
   cubicCommand,
   temperatureSegments,
-  type TrendPoint,
+  type TemperaturePoint,
 } from '@/lib/temperature-trend'
+import { trendLayers } from '@/lib/trend-paint'
+import { TrendRibbon } from './TrendRibbon'
 import styles from './TemperatureCurveChart.module.css'
 
 interface TrendLineProps {
-  color: string
-  markerColor: string
-  points: TrendPoint[]
+  colors: HudColors
+  colorMode: HudAppearance['trendColorMode']
+  strokeWidth: number
+  points: TemperaturePoint[]
   markerIndices: number[]
   markerRadius: number
   smoothing: number
@@ -20,8 +24,9 @@ interface TrendLineProps {
 }
 
 export function TemperatureTrendLine({
-  color,
-  markerColor,
+  colors,
+  colorMode,
+  strokeWidth,
   points,
   markerIndices,
   markerRadius,
@@ -29,6 +34,7 @@ export function TemperatureTrendLine({
   lineThickness,
   markerJoinRounding,
 }: TrendLineProps) {
+  const id = useId()
   const svg = useRef<SVGSVGElement>(null)
   const [size, setSize] = useState<{ width: number; height: number } | null>(
     null,
@@ -41,7 +47,6 @@ export function TemperatureTrendLine({
       const { width, height } = contentRect
       setSize(width > 0 && height > 0 ? { width, height } : null)
     })
-    // An HTML box gives the viewport size even for a flat or empty SVG path.
     observer.observe(plot)
     return () => observer.disconnect()
   }, [])
@@ -56,22 +61,51 @@ export function TemperatureTrendLine({
   const line = start
     ? `M ${start.x} ${start.y} ${segments.length ? segments.map(cubicCommand).join(' ') : 'h 0'}`
     : ''
-  const joins =
-    size &&
-    markerFillets(
-      segments,
-      markerIndices,
-      markerRadius,
-      lineThickness,
-      markerJoinRounding,
-    )
-
-  const lineAlpha = colorAlpha(color)
-  const markerAlpha = colorAlpha(markerColor)
-  // Paint their common opacity once so joins never build up a darker stripe.
-  // When the backing fades further, the continuous line shows through it.
-  const opacity = Math.max(lineAlpha, markerAlpha)
-  const divisor = opacity || 1
+  const byTemperature = colorMode === 'temperature'
+  const markerColor = colors['icon-background']
+  const layers = trendLayers(colors, byTemperature)
+  const markers =
+    size && (byTemperature || layers.markerOpacity > 0) ? markerIndices : []
+  const joins = markerFillets(
+    segments,
+    markers,
+    markerRadius,
+    lineThickness,
+    markerJoinRounding,
+  )
+  const hasOutline = strokeWidth > 0 && layers.markerOpacity > 0
+  const cutOutOutline = hasOutline && layers.cutOutOutline
+  const margin = Math.max(markerRadius, lineThickness / 2) + strokeWidth + 2
+  const minY = Math.min(0, ...pixels.map((p) => p.y)) - margin
+  const bounds = {
+    x: -margin,
+    y: minY,
+    width: Math.max(width, ...pixels.map((p) => p.x)) + 2 * margin,
+    height: Math.max(height, ...pixels.map((p) => p.y)) + margin - minY,
+  }
+  const ribbon = (fill: string, filletOpacity = 1) => (
+    <>
+      <use
+        href={`#${id}-joins`}
+        fill={fill}
+        opacity={filletOpacity}
+      />
+      <use
+        href={`#${id}-curve`}
+        stroke={fill}
+        strokeWidth={lineThickness}
+      />
+    </>
+  )
+  const silhouette = (fill: string) => (
+    <>
+      {ribbon(fill)}
+      <use
+        href={`#${id}-markers`}
+        fill={fill}
+      />
+    </>
+  )
   return (
     <svg
       ref={svg}
@@ -79,42 +113,85 @@ export function TemperatureTrendLine({
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
     >
-      <g opacity={opacity}>
-        <g
-          color={color.slice(0, 7)}
-          opacity={lineAlpha / divisor}
-        >
-          {joins && markerAlpha > 0 && (
-            <path
-              d={joins}
-              opacity={lineAlpha > markerAlpha ? markerAlpha / lineAlpha : 1}
-              fill="currentColor"
+      <defs>
+        <path
+          id={`${id}-curve`}
+          d={line}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect={size ? undefined : 'non-scaling-stroke'}
+        />
+        <path
+          id={`${id}-joins`}
+          d={joins}
+        />
+        <g id={`${id}-markers`}>
+          {markers.map((i) => (
+            <circle
+              key={i}
+              cx={pixels[i].x}
+              cy={pixels[i].y}
+              r={markerRadius}
             />
-          )}
-          <path
-            d={line}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={lineThickness}
-            strokeLinecap="round"
+          ))}
+        </g>
+        {cutOutOutline && (
+          <mask
+            id={`${id}-outside`}
+            maskUnits="userSpaceOnUse"
+            {...bounds}
+          >
+            <rect
+              {...bounds}
+              fill="white"
+            />
+            {silhouette('black')}
+          </mask>
+        )}
+      </defs>
+      <g opacity={layers.opacity}>
+        {hasOutline && (
+          <g
+            fill={markerColor.slice(0, 7)}
+            stroke={markerColor.slice(0, 7)}
+            opacity={layers.markerOpacity}
+            mask={cutOutOutline ? `url(#${id}-outside)` : undefined}
+            strokeWidth={strokeWidth * 2}
             strokeLinejoin="round"
-            vectorEffect={size ? undefined : 'non-scaling-stroke'}
+          >
+            <use
+              href={`#${id}-curve`}
+              strokeWidth={lineThickness + 2 * strokeWidth}
+            />
+            <use href={`#${id}-joins`} />
+            <use href={`#${id}-markers`} />
+          </g>
+        )}
+        {byTemperature ? (
+          <TrendRibbon
+            id={id}
+            colors={colors}
+            height={height}
+            bounds={bounds}
+            points={points}
+            pixels={pixels}
+            markerIndices={markers}
+            radius={markerRadius}
+            silhouette={silhouette}
           />
-        </g>
-        <g
-          fill={markerColor.slice(0, 7)}
-          opacity={markerAlpha / divisor}
-        >
-          {size &&
-            markerIndices.map((i) => (
-              <circle
-                key={i}
-                cx={pixels[i].x}
-                cy={pixels[i].y}
-                r={markerRadius}
-              />
-            ))}
-        </g>
+        ) : (
+          <>
+            <g opacity={layers.lineOpacity}>
+              {ribbon(colors.trend.slice(0, 7), layers.filletOpacity)}
+            </g>
+            <use
+              href={`#${id}-markers`}
+              fill={markerColor.slice(0, 7)}
+              opacity={layers.markerOpacity}
+            />
+          </>
+        )}
       </g>
     </svg>
   )

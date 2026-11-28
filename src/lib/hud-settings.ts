@@ -14,6 +14,7 @@ import {
   hudSizeRange,
   maxMarkerJoinRounding,
   maxSeamBlend,
+  maxTrendStrokeWidth,
 } from './hud-appearance'
 
 const storageKey = 'weather-hud:dev-settings:v1'
@@ -147,6 +148,17 @@ function restore(saved: Record<string, unknown>): Settings {
       ),
       sharpIcons:
         typeof a.sharpIcons === 'boolean' ? a.sharpIcons : d.sharpIcons,
+      trendColorMode: choice(
+        a.trendColorMode,
+        ['solid', 'temperature'],
+        d.trendColorMode,
+      ),
+      trendStrokeWidth: numberIn(
+        a.trendStrokeWidth,
+        0,
+        maxTrendStrokeWidth,
+        d.trendStrokeWidth,
+      ),
       seamBlend: numberIn(a.seamBlend, 0, maxSeamBlend, d.seamBlend),
     },
     selectedHours: Array.isArray(saved.selectedHours)

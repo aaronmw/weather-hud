@@ -10,11 +10,14 @@ export interface HudAppearance {
   conditionIconSize: number
   iconWeight: 'thin' | 'light' | 'regular' | 'solid'
   sharpIcons: boolean
+  trendColorMode: 'solid' | 'temperature'
+  trendStrokeWidth: number
   seamBlend: number
 }
 
 export const hudSizeRange = { min: 1, max: 512 } as const
 export const maxMarkerJoinRounding = 150
+export const maxTrendStrokeWidth = 100
 export const maxSeamBlend = 200
 
 export const defaultAppearance: HudAppearance = {
@@ -29,5 +32,7 @@ export const defaultAppearance: HudAppearance = {
   conditionIconSize: 120,
   iconWeight: 'solid',
   sharpIcons: true,
+  trendColorMode: 'solid',
+  trendStrokeWidth: 0,
   seamBlend: 150,
 }

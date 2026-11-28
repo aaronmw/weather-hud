@@ -160,6 +160,7 @@ export function TemperatureCurveChart({
       style={
         {
           '--trend-width': `${lineThickness}px`,
+          '--trend-stroke': `${appearance.trendStrokeWidth}px`,
           '--seam-blend-scale': appearance.seamBlend / 100,
           '--hour-size': `${appearance.hourSize}px`,
           '--hour-number-scale': appearance.numberSizeIncrease,
@@ -213,6 +214,7 @@ export function TemperatureCurveChart({
                 <ChartLabel
                   className={styles.hour}
                   circle={appearance.hourCircles}
+                  data-daylight={hour?.isDaylight || undefined}
                 >
                   <span className={i === 0 ? undefined : styles.hourNumber}>
                     {hour?.time ?? <span className={styles.placeholder} />}
@@ -252,8 +254,9 @@ export function TemperatureCurveChart({
             aria-hidden
           >
             <TemperatureTrendLine
-              color={colors.trend}
-              markerColor={colors['icon-background']}
+              colors={colors}
+              colorMode={appearance.trendColorMode}
+              strokeWidth={appearance.trendStrokeWidth}
               points={points}
               markerIndices={
                 iconPosition === 'marker' && appearance.iconCircles
