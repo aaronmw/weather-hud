@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { colorAlpha } from '@/lib/hud-colors'
 import { markerFillets } from '@/lib/marker-fillets'
 import {
   cubicCommand,
@@ -8,6 +9,8 @@ import {
 import styles from './TemperatureCurveChart.module.css'
 
 interface TrendLineProps {
+  color: string
+  markerColor: string
   points: TrendPoint[]
   markerIndices: number[]
   markerRadius: number
@@ -17,6 +20,8 @@ interface TrendLineProps {
 }
 
 export function TemperatureTrendLine({
+  color,
+  markerColor,
   points,
   markerIndices,
   markerRadius,
@@ -61,6 +66,12 @@ export function TemperatureTrendLine({
       markerJoinRounding,
     )
 
+  const lineAlpha = colorAlpha(color)
+  const markerAlpha = colorAlpha(markerColor)
+  // Paint their common opacity once so joins never build up a darker stripe.
+  // When the backing fades further, the continuous line shows through it.
+  const opacity = Math.max(lineAlpha, markerAlpha)
+  const divisor = opacity || 1
   return (
     <svg
       ref={svg}
@@ -68,21 +79,43 @@ export function TemperatureTrendLine({
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
     >
-      {joins && (
-        <path
-          d={joins}
-          fill="white"
-        />
-      )}
-      <path
-        d={line}
-        fill="none"
-        stroke="white"
-        strokeWidth={lineThickness}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect={size ? undefined : 'non-scaling-stroke'}
-      />
+      <g opacity={opacity}>
+        <g
+          color={color.slice(0, 7)}
+          opacity={lineAlpha / divisor}
+        >
+          {joins && markerAlpha > 0 && (
+            <path
+              d={joins}
+              opacity={lineAlpha > markerAlpha ? markerAlpha / lineAlpha : 1}
+              fill="currentColor"
+            />
+          )}
+          <path
+            d={line}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={lineThickness}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect={size ? undefined : 'non-scaling-stroke'}
+          />
+        </g>
+        <g
+          fill={markerColor.slice(0, 7)}
+          opacity={markerAlpha / divisor}
+        >
+          {size &&
+            markerIndices.map((i) => (
+              <circle
+                key={i}
+                cx={pixels[i].x}
+                cy={pixels[i].y}
+                r={markerRadius}
+              />
+            ))}
+        </g>
+      </g>
     </svg>
   )
 }

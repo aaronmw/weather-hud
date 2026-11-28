@@ -1,12 +1,17 @@
 import type { Metadata } from 'next'
-import { Ubuntu_Condensed } from 'next/font/google'
+import { Lexend } from 'next/font/google'
 import Script from 'next/script'
 import './globals.css'
 
-const ubuntuCondensed = Ubuntu_Condensed({
+// Keep the panel CSS in the layout stylesheet across Fast Refresh updates.
+if (process.env.HUD_DEV_PANEL_AVAILABLE === '1') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- This optional CSS must load synchronously with the layout.
+  require('@aaronmw/dev-panel/style.css')
+}
+
+const lexend = Lexend({
   variable: '--font-body',
   subsets: ['latin'],
-  weight: '400',
 })
 
 export const metadata: Metadata = {
@@ -31,7 +36,7 @@ export default function RootLayout({
           strategy="afterInteractive"
         />
       </head>
-      <body className={`${ubuntuCondensed.variable} font-semibold antialiased`}>
+      <body className={`${lexend.variable} font-semibold antialiased`}>
         {children}
       </body>
     </html>

@@ -136,6 +136,15 @@ const ICON_CODE_DESCRIPTIONS: Record<string, string> = {
   '47': 'Chance of thunderstorms',
 }
 
+// Codes can share a description. The preview offers one choice per name.
+export const forecastConditionChoices = Object.entries(ICON_CODE_DESCRIPTIONS)
+  .map(([value, label]) => ({ value, label }))
+  .sort(
+    (a, b) =>
+      a.label.localeCompare(b.label, 'en') || a.value.localeCompare(b.value),
+  )
+  .filter((choice, i, choices) => choice.label !== choices[i - 1]?.label)
+
 export function describeIconCode(iconCode: string): string {
   return ICON_CODE_DESCRIPTIONS[iconCode] ?? `Icon ${iconCode}`
 }

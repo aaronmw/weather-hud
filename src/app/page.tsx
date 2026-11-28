@@ -11,8 +11,20 @@ import {
 } from '@/lib/config'
 import { describeIconCode, type WeatherData } from '@/lib/ec-weather'
 import { defaultAppearance } from '@/lib/hud-appearance'
+import {
+  colorAlpha,
+  hudColorKeys,
+  markerPalettes,
+  resolveHudColors,
+} from '@/lib/hud-colors'
 import { updateHudSettings, useHudSettings } from '@/lib/hud-settings'
-import { useEffect, useState } from 'react'
+import {
+  editForecast,
+  forecastSlots,
+  randomizeForecast,
+  type ForecastEdit,
+} from '@/lib/forecast-preview'
+import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 
 const DevPanel =
@@ -23,21 +35,6 @@ const DevPanel =
       )
     : null
 
-const DEV_FORECAST_HOURS = NUM_FORECASTED_HOURS + 1
-const TEMP_MIN_C = -30
-const TEMP_MAX_C = 30
-const DEV_CONDITION_CODES = ['00', '01', '02', '03', '10', '12', '16', '39']
-const DEV_CONDITION_WEIGHTS = [10, 16, 24, 16, 12, 14, 5, 3]
-const DEV_CONDITION_TRANSITIONS: Record<string, string[]> = {
-  '00': ['00', '01', '02'],
-  '01': ['00', '01', '02', '03'],
-  '02': ['01', '02', '03', '10'],
-  '03': ['02', '03', '10', '12'],
-  '10': ['03', '10', '12', '16'],
-  '12': ['03', '10', '12', '16', '39'],
-  '16': ['10', '12', '16'],
-  '39': ['10', '12', '39'],
-}
 function fetchWeather(signal: AbortSignal): Promise<WeatherData> {
   return fetch('/api/weather', { signal }).then((res) => {
     if (!res.ok) throw new Error(res.statusText)
@@ -50,40 +47,6 @@ function formatLastSynced(msAgo: number): string {
   if (sec < 60) return `Last synced ${sec} second${sec === 1 ? '' : 's'} ago`
   const min = Math.floor(sec / 60)
   return `Last synced ${min} minute${min === 1 ? '' : 's'} ago`
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
-}
-
-function randomInt(min: number, max: number): number {
-  return Math.round(min + Math.random() * (max - min))
-}
-
-function randomNowTemp(): number {
-  return Math.round(
-    (randomInt(TEMP_MIN_C, TEMP_MAX_C) + randomInt(TEMP_MIN_C, TEMP_MAX_C)) / 2,
-  )
-}
-
-function randomTempNudge(): number {
-  return Math.random() < 0.15 ? randomInt(-5, 5) : randomInt(-2, 2)
-}
-
-function randomWeightedConditionCode(): string {
-  const total = DEV_CONDITION_WEIGHTS.reduce((sum, weight) => sum + weight, 0)
-  let cursor = Math.random() * total
-  for (let i = 0; i < DEV_CONDITION_CODES.length; i++) {
-    cursor -= DEV_CONDITION_WEIGHTS[i] ?? 0
-    if (cursor <= 0) return DEV_CONDITION_CODES[i] ?? '02'
-  }
-  return '02'
-}
-
-function randomNextConditionCode(previous: string): string {
-  if (Math.random() < 0.65) return previous
-  const options = DEV_CONDITION_TRANSITIONS[previous] ?? DEV_CONDITION_CODES
-  return options[randomInt(0, options.length - 1)] ?? previous
 }
 
 function formatConsoleHour(utc: Date | string): string {
@@ -187,11 +150,11 @@ export default function Home() {
       window.removeEventListener('popstate', syncWeatherAnimationsEnabled)
   }, [])
 
+  const settings = useHudSettings()
+  const slots = useMemo(() => forecastSlots(data, settings), [data, settings])
   const {
-    selectedHour,
-    temperatureOffsets,
+    selectedHours,
     aqiOffsets,
-    conditionCodeOverrides,
     labelPosition,
     iconPosition,
     hideRepeatedIcons,
@@ -200,8 +163,22 @@ export default function Home() {
     smoothing,
     textShadow,
     appearance,
-  } = useHudSettings()
+    colors: colorOverrides,
+  } = settings
+  const colors = useMemo(
+    () => resolveHudColors(colorOverrides, appearance),
+    [colorOverrides, appearance],
+  )
   const hudStyle = {
+    ...Object.fromEntries(
+      hudColorKeys.map((key) => [`--hud-${key}`, colors[key]]),
+    ),
+    ...Object.fromEntries(
+      markerPalettes.flatMap(({ foreground }) => [
+        [`--hud-${foreground}-ink`, colors[foreground].slice(0, 7)],
+        [`--hud-${foreground}-alpha`, colorAlpha(colors[foreground])],
+      ]),
+    ),
     '--hud-text-shadow': textShadow,
     fontFamily:
       appearance.baseFont === defaultAppearance.baseFont
@@ -209,67 +186,43 @@ export default function Home() {
         : `${JSON.stringify(appearance.baseFont)}, var(--font-body), sans-serif`,
   } as CSSProperties
 
-  const randomizeForecast = () => {
-    if (!data) return
-
-    const targetTemps = Array<number>(DEV_FORECAST_HOURS)
-    const targetConditionCodes = Array<string>(DEV_FORECAST_HOURS)
-
-    targetTemps[0] = randomNowTemp()
-    targetConditionCodes[0] = randomWeightedConditionCode()
-    for (let i = 1; i < DEV_FORECAST_HOURS; i++) {
-      targetTemps[i] = clamp(
-        targetTemps[i - 1] + randomTempNudge(),
-        TEMP_MIN_C,
-        TEMP_MAX_C,
-      )
-      targetConditionCodes[i] = randomNextConditionCode(
-        targetConditionCodes[i - 1] ?? '02',
-      )
-    }
-
-    const nextTemperatureOffsets = targetTemps.map((target, index) => {
-      const base =
-        index === 0
-          ? data.currentTemp
-          : (data.hourlyForecast[index - 1]?.temp ?? 0)
-      return target - base
-    })
-    updateHudSettings({
-      temperatureOffsets: nextTemperatureOffsets,
-      conditionCodeOverrides: targetConditionCodes,
-    })
-  }
-
-  function changeHourOffset(
-    field: 'temperatureOffsets' | 'aqiOffsets',
-    value: number,
-  ) {
-    updateHudSettings((previous) => ({
-      [field]: previous[field].map((offset, i) =>
-        i === selectedHour ? value : offset,
-      ),
-    }))
+  function applyEdit(edit: ForecastEdit) {
+    updateHudSettings((previous) => editForecast(data, previous, edit))
   }
 
   const devPanel = DevPanel ? (
     <DevPanel
       {...appearance}
+      colors={colors}
+      onColorChange={(key, value) =>
+        updateHudSettings((prev) => ({
+          colors: { ...prev.colors, [key]: value },
+        }))
+      }
       onAppearanceChange={(patch) =>
         updateHudSettings((prev) => ({
           appearance: { ...prev.appearance, ...patch },
         }))
       }
       canRandomize={data != null}
-      onRandomizeForecast={randomizeForecast}
-      selectedHour={selectedHour}
-      onSelectedHourChange={(selectedHour) =>
-        updateHudSettings({ selectedHour })
+      onRandomizeForecast={() =>
+        data &&
+        updateHudSettings((previous) => randomizeForecast(data, previous))
       }
-      temperatureOffset={temperatureOffsets[selectedHour] ?? 0}
-      onTemperatureOffsetChange={(value) =>
-        changeHourOffset('temperatureOffsets', value)
+      slots={slots}
+      temperatureOverrides={settings.temperatureOverrides}
+      temperatureOffsets={settings.temperatureOffsets}
+      conditionCodeOverrides={settings.conditionCodeOverrides}
+      selectedHours={selectedHours}
+      onToggleHour={(index) =>
+        updateHudSettings(({ selectedHours }) => ({
+          selectedHours: selectedHours.includes(index)
+            ? selectedHours.filter((i) => i !== index)
+            : [...selectedHours, index].sort((a, b) => a - b),
+        }))
       }
+      onEditForecast={applyEdit}
+      aqiOffsets={aqiOffsets}
       labelPosition={labelPosition}
       onLabelPositionChange={(labelPosition) =>
         updateHudSettings({ labelPosition })
@@ -292,8 +245,6 @@ export default function Home() {
       onLineThicknessChange={(lineThickness) =>
         updateHudSettings({ lineThickness })
       }
-      aqiOffset={aqiOffsets[selectedHour] ?? 0}
-      onAqiOffsetChange={(value) => changeHourOffset('aqiOffsets', value)}
       textShadow={textShadow}
       onTextShadowChange={(textShadow) => updateHudSettings({ textShadow })}
     />
@@ -338,6 +289,7 @@ export default function Home() {
       >
         <TemperatureCurveChart
           appearance={appearance}
+          colors={colors}
           data={data}
           currentDateMs={now}
           animated={weatherAnimationsEnabled}
@@ -347,14 +299,13 @@ export default function Home() {
           hideRepeatedIcons={hideRepeatedIcons}
           smoothing={smoothing}
           lineThickness={lineThickness}
-          temperatureOffsets={temperatureOffsets}
-          conditionCodeOverrides={conditionCodeOverrides}
+          slots={slots}
           aqiOffsets={aqiOffsets}
         />
       </PreventBurnIn>
       {(data?.location || lastSyncedText) && (
         <div
-          className="absolute right-0 bottom-4 left-0 flex justify-center gap-2 text-[16px] opacity-30"
+          className="absolute right-0 bottom-4 left-0 flex justify-center gap-2 text-[16px] text-(--hud-caption) opacity-30"
           aria-live="polite"
         >
           {data?.location && <span>{data.location}</span>}

@@ -3,18 +3,28 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Icon } from '@/components/Icon'
 import type { HudAppearance } from '@/lib/hud-appearance'
+import type { HudColorKey, HudColors } from '@/lib/hud-colors'
 import type { IconPosition, LabelPosition } from './TemperatureCurveChart'
 import { googleFontStylesheet } from './google-font-picker'
+import styles from './DevPanel.module.css'
+import { twJoin } from 'tailwind-merge'
 import { mountWeatherPanel } from './mount-weather-panel'
 
-export interface DevPanelProps extends HudAppearance {
+import type {
+  ForecastSlot,
+  ForecastEdit,
+  ForecastSettings,
+} from '@/lib/forecast-preview'
+
+export interface DevPanelProps extends HudAppearance, ForecastSettings {
+  colors: HudColors
+  onColorChange: (key: HudColorKey, value: string) => void
   onAppearanceChange: (patch: Partial<HudAppearance>) => void
   canRandomize: boolean
   onRandomizeForecast: () => void
-  selectedHour: number
-  onSelectedHourChange: (hour: number) => void
-  temperatureOffset: number
-  onTemperatureOffsetChange: (value: number) => void
+  slots: (ForecastSlot | null)[]
+  onToggleHour: (index: number) => void
+  onEditForecast: (edit: ForecastEdit) => void
   labelPosition: LabelPosition
   onLabelPositionChange: (position: LabelPosition) => void
   iconPosition: IconPosition
@@ -27,8 +37,6 @@ export interface DevPanelProps extends HudAppearance {
   onSmoothingChange: (value: number) => void
   lineThickness: number
   onLineThicknessChange: (value: number) => void
-  aqiOffset: number
-  onAqiOffsetChange: (value: number) => void
   textShadow: string
   onTextShadowChange: (value: string) => void
 }
@@ -110,7 +118,10 @@ export function DevPanel(props: DevPanelProps) {
         role="dialog"
         aria-label="Weather settings"
         ref={host}
-        className="fixed inset-auto right-2 bottom-14 m-0 max-h-[82vh] w-[min(360px,95vw)] overflow-auto rounded border border-white/20 bg-[#191b1e] text-white shadow-lg"
+        className={twJoin(
+          styles.popover,
+          'fixed inset-auto right-2 bottom-14 m-0 w-[min(360px,95vw)] overflow-hidden rounded border border-white/20 bg-[#191b1e] text-white shadow-lg',
+        )}
       />
     </>
   )

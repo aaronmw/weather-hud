@@ -3,18 +3,25 @@ import type {
   IconPosition,
   LabelPosition,
 } from '@/components/TemperatureCurveChart'
-import { NUM_FORECASTED_HOURS } from './config'
+import { slotCount, visibleSlots as hours } from './forecast-preview'
+import {
+  type HudColors,
+  resolveHudColors,
+  restoreHudColors,
+} from './hud-colors'
 import {
   defaultAppearance,
   hudSizeRange,
   maxMarkerJoinRounding,
+  maxSeamBlend,
 } from './hud-appearance'
 
 const storageKey = 'weather-hud:dev-settings:v1'
-const hours = NUM_FORECASTED_HOURS + 1
 const defaults = {
   appearance: defaultAppearance,
-  selectedHour: 0,
+  colors: {} as Partial<HudColors>,
+  selectedHours: [0],
+  temperatureOverrides: Array<number | null>(slotCount).fill(null),
   temperatureOffsets: Array<number>(hours).fill(0),
   aqiOffsets: Array<number>(hours).fill(0),
   conditionCodeOverrides: Array<string | null>(hours).fill(null),
@@ -22,7 +29,7 @@ const defaults = {
   iconPosition: 'marker' as IconPosition,
   hideRepeatedIcons: true,
   lineThickness: 32,
-  markerJoinRounding: 100,
+  markerJoinRounding: 15,
   smoothing: 100,
   textShadow: '0px 5px 20px rgba(0,0,0,0.5)',
 }
@@ -100,7 +107,18 @@ function restore(saved: Record<string, unknown>): Settings {
         )
   const { min, max } = hudSizeRange
   const codes = saved.conditionCodeOverrides
+  const markers = {
+    hourCircles:
+      typeof a.hourCircles === 'boolean' ? a.hourCircles : d.hourCircles,
+    tempCircles:
+      typeof a.tempCircles === 'boolean' ? a.tempCircles : d.tempCircles,
+    iconCircles:
+      typeof a.iconCircles === 'boolean'
+        ? a.iconCircles
+        : saved.iconPosition !== 'bottom' && saved.iconPosition !== 'opposite',
+  }
   return {
+    colors: restoreHudColors(record(saved.colors), markers),
     appearance: {
       sizeUnit: 'px',
       baseFont:
@@ -115,10 +133,7 @@ function restore(saved: Record<string, unknown>): Settings {
         d.numberSizeIncrease,
       ),
       tempSize: numberIn(sizes.tempSize, min, max, d.tempSize),
-      hourCircles:
-        typeof a.hourCircles === 'boolean' ? a.hourCircles : d.hourCircles,
-      tempCircles:
-        typeof a.tempCircles === 'boolean' ? a.tempCircles : d.tempCircles,
+      ...markers,
       conditionIconSize: numberIn(
         sizes.conditionIconSize,
         min,
@@ -132,10 +147,24 @@ function restore(saved: Record<string, unknown>): Settings {
       ),
       sharpIcons:
         typeof a.sharpIcons === 'boolean' ? a.sharpIcons : d.sharpIcons,
+      seamBlend: numberIn(a.seamBlend, 0, maxSeamBlend, d.seamBlend),
     },
-    selectedHour: Math.trunc(
-      numberIn(saved.selectedHour, 0, hours - 1, defaults.selectedHour),
-    ),
+    selectedHours: Array.isArray(saved.selectedHours)
+      ? Array.from(
+          new Set(
+            saved.selectedHours.filter(
+              (i): i is number =>
+                Number.isInteger(i) && i >= 0 && i < slotCount,
+            ),
+          ),
+        )
+      : [Math.trunc(numberIn(saved.selectedHour, 0, hours - 1, 0))],
+    temperatureOverrides: defaults.temperatureOverrides.map((_, i) => {
+      const value = Array.isArray(saved.temperatureOverrides)
+        ? saved.temperatureOverrides[i]
+        : null
+      return Number.isSafeInteger(value) ? value : null
+    }),
     temperatureOffsets: offsets(saved.temperatureOffsets, 100),
     aqiOffsets: offsets(saved.aqiOffsets, 500),
     conditionCodeOverrides: defaults.conditionCodeOverrides.map((_, i) => {
@@ -200,6 +229,29 @@ function readStorage() {
   } catch {
     // Browser storage can be disabled. In-memory edits still work.
   }
+}
+
+function snapshot({ appearance, colors, ...forecast }: Settings) {
+  return {
+    ...appearance,
+    colors: resolveHudColors(colors, appearance),
+    ...forecast,
+  }
+}
+
+export const hudSettingsCopy = {
+  storageKey: 'weather-hud:last-copied-settings:v1',
+  defaults: () => snapshot(defaults),
+  current: () => {
+    readStorage()
+    return snapshot(current)
+  },
+  indexedArrays: [
+    'temperatureOverrides',
+    'temperatureOffsets',
+    'conditionCodeOverrides',
+    'aqiOffsets',
+  ],
 }
 
 function subscribe(notify: () => void) {

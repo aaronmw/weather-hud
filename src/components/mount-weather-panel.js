@@ -1,8 +1,12 @@
-// The local development build resolves these imports to the same shared panel as the games.
 import { mountPanel } from '@aaronmw/dev-panel'
-import '@aaronmw/dev-panel/style.css'
-import { NUM_FORECASTED_HOURS } from '@/lib/config'
-import { hudSizeRange, maxMarkerJoinRounding } from '@/lib/hud-appearance'
+import { hudSettingsCopy } from '@/lib/hud-settings'
+import { forecastPreviewFields } from './forecast-preview-fields'
+import {
+  hudSizeRange,
+  maxMarkerJoinRounding,
+  maxSeamBlend,
+} from '@/lib/hud-appearance'
+import { hudColorKeys, hudColorTokens, markerPalettes } from '@/lib/hud-colors'
 import { mountGoogleFontPicker } from './google-font-picker'
 
 /**
@@ -21,7 +25,39 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
     get: () => model()[id],
     set: (value) => model().onAppearanceChange({ [id]: value }),
   })
+  const colorField = (key) => ({
+    kind: 'color',
+    alpha: true,
+    id: `color-${key}`,
+    label: hudColorTokens[key][0],
+    get: () => model().colors[key],
+    set: (value) => model().onColorChange(key, value),
+  })
+  const markerColors = new Set(
+    markerPalettes.flatMap(({ foreground, background }) => [
+      foreground,
+      background,
+    ]),
+  )
   const fields = [
+    {
+      kind: 'group',
+      id: 'markers',
+      label: 'Markers',
+      fields: markerPalettes.flatMap(
+        ({ toggle, label, foreground, background }) => [
+          {
+            kind: 'toggle',
+            id: toggle,
+            label,
+            get: () => model()[toggle],
+            set: (value) => model().onAppearanceChange({ [toggle]: value }),
+          },
+          colorField(foreground),
+          colorField(background),
+        ],
+      ),
+    },
     {
       kind: 'group',
       id: 'appearance',
@@ -57,16 +93,6 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
         },
         sizeField('tempSize', 'Temp size'),
         sizeField('conditionIconSize', 'Condition icon size'),
-        ...[
-          ['hourCircles', 'Hour circles'],
-          ['tempCircles', 'Temperature circles'],
-        ].map(([id, label]) => ({
-          kind: 'toggle',
-          id,
-          label,
-          get: () => model()[id],
-          set: (value) => model().onAppearanceChange({ [id]: value }),
-        })),
         {
           kind: 'choice',
           id: 'icon-weight',
@@ -88,6 +114,14 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           set: (sharpIcons) => model().onAppearanceChange({ sharpIcons }),
         },
       ],
+    },
+    {
+      kind: 'group',
+      id: 'colors',
+      label: 'Colours',
+      fields: hudColorKeys
+        .filter((key) => !markerColors.has(key))
+        .map(colorField),
     },
     {
       kind: 'group',
@@ -135,13 +169,24 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
       label: 'Conditions',
       fields: [
         {
+          kind: 'number',
+          id: 'seam-blend',
+          label: 'Seam blur',
+          min: 0,
+          max: maxSeamBlend,
+          step: 1,
+          unit: '%',
+          get: () => model().seamBlend,
+          set: (seamBlend) => model().onAppearanceChange({ seamBlend }),
+        },
+        {
           kind: 'choice',
           id: 'icon-position',
-          label: 'Condition icons',
+          label: 'Icon position',
           choices: [
             { value: 'bottom', label: 'Bottom row' },
             { value: 'opposite', label: 'Opposite temperatures' },
-            { value: 'marker', label: 'As line markers' },
+            { value: 'marker', label: 'On the trend line' },
           ],
           get: () => model().iconPosition,
           set: (value) => model().onIconPositionChange(value),
@@ -156,7 +201,8 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           unit: '%',
           get: () => model().markerJoinRounding,
           set: (value) => model().onMarkerJoinRoundingChange(value),
-          disabled: () => model().iconPosition !== 'marker',
+          disabled: () =>
+            model().iconPosition !== 'marker' || !model().iconCircles,
         },
         {
           kind: 'toggle',
@@ -172,45 +218,7 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
       id: 'preview',
       label: 'Forecast preview',
       fields: [
-        {
-          kind: 'action',
-          id: 'randomize',
-          label: 'Randomize forecast',
-          run: () => model().onRandomizeForecast(),
-          disabled: () => !model().canRandomize,
-        },
-        {
-          kind: 'choice',
-          id: 'hour',
-          label: 'Hour',
-          choices: Array.from({ length: NUM_FORECASTED_HOURS + 1 }, (_, i) => ({
-            value: String(i),
-            label: i === 0 ? 'Now' : `+${i}h`,
-          })),
-          get: () => String(model().selectedHour),
-          set: (value) => model().onSelectedHourChange(Number(value)),
-        },
-        {
-          kind: 'number',
-          id: 'temperature-offset',
-          label: 'Temperature offset',
-          min: -100,
-          max: 100,
-          step: 1,
-          unit: '°',
-          get: () => model().temperatureOffset,
-          set: (value) => model().onTemperatureOffsetChange(value),
-        },
-        {
-          kind: 'number',
-          id: 'aqi-offset',
-          label: 'AQI offset',
-          min: -500,
-          max: 500,
-          step: 10,
-          get: () => model().aqiOffset,
-          set: (value) => model().onAqiOffsetChange(value),
-        },
+        ...forecastPreviewFields(model),
         {
           kind: 'custom',
           id: 'shadow',
@@ -243,17 +251,7 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
     title: 'Weather HUD',
     fields,
     onScreenshotChange,
-    snapshot: () =>
-      JSON.stringify(
-        Object.fromEntries(
-          Object.entries(model()).filter(
-            ([name, value]) =>
-              typeof value !== 'function' && name !== 'canRandomize',
-          ),
-        ),
-        null,
-        2,
-      ),
+    copyChanges: hudSettingsCopy,
   })
   return panel
 }

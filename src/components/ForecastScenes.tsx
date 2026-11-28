@@ -1,7 +1,9 @@
 'use client'
 
 import Image from 'next/image'
-import { type ReactElement, useEffect, useRef } from 'react'
+import { type ReactElement, useEffect, useId, useMemo, useRef } from 'react'
+import type { HudColors } from '@/lib/hud-colors'
+import { scenePaints, type SceneLayerId } from '@/lib/scene-colors'
 import { getConditionPresentation } from '@/lib/condition-icons'
 import { twJoin } from 'tailwind-merge'
 import styles from './TemperatureCurveChart.module.css'
@@ -33,7 +35,7 @@ interface ColumnSceneRun {
 }
 
 interface SceneLayerDefinition {
-  id: string
+  id: SceneLayerId
   renderElement: (animated: boolean) => ReactElement
 }
 
@@ -334,10 +336,14 @@ function getColumnSceneRuns(labelData: SceneHour[]): ColumnSceneRun[] {
 export function ForecastScenes({
   hours,
   animated,
+  colors,
 }: {
   hours: SceneHour[]
   animated: boolean
+  colors: HudColors
 }) {
+  const filterId = useId()
+  const paints = useMemo(() => scenePaints(colors), [colors])
   return (
     <div
       className={styles.scenes}
@@ -346,21 +352,71 @@ export function ForecastScenes({
         gridTemplateColumns: `var(--bleed-x) repeat(${hours.length || 1}, minmax(0, 1fr)) var(--bleed-x)`,
       }}
     >
-      {getColumnSceneRuns(hours).map(({ layer, startIndex, endIndex }) => (
-        <div
-          key={`${layer.id}-${startIndex}`}
-          className={styles.sceneRun}
-          data-blend-left={startIndex > 0 || undefined}
-          data-blend-right={endIndex < hours.length - 1 || undefined}
-          data-base-sky={BASE_SKIES.includes(layer) || undefined}
-          style={{
-            gridColumnStart: startIndex === 0 ? 1 : startIndex + 2,
-            gridColumnEnd: endIndex === hours.length - 1 ? -1 : endIndex + 3,
-          }}
+      {Object.values(paints).some((paint) => paint.matrix) && (
+        <svg
+          className="absolute size-0"
+          aria-hidden
+          focusable="false"
         >
-          {layer.renderElement(animated)}
-        </div>
-      ))}
+          <defs>
+            {Object.entries(paints).map(
+              ([layer, { matrix }]) =>
+                matrix && (
+                  <filter
+                    key={layer}
+                    id={`${filterId}-${layer}`}
+                    colorInterpolationFilters="sRGB"
+                    x="0%"
+                    y="0%"
+                    width="100%"
+                    height="100%"
+                  >
+                    <feColorMatrix
+                      type="matrix"
+                      values={matrix}
+                    />
+                  </filter>
+                ),
+            )}
+          </defs>
+        </svg>
+      )}
+      {getColumnSceneRuns(hours).map(({ layer, startIndex, endIndex }) => {
+        const paint = paints[layer.id]
+        return (
+          <div
+            key={`${layer.id}-${startIndex}`}
+            className={styles.sceneRun}
+            data-blend-left={startIndex > 0 || undefined}
+            data-blend-right={endIndex < hours.length - 1 || undefined}
+            data-base-sky={BASE_SKIES.includes(layer) || undefined}
+            style={{
+              gridColumnStart: startIndex === 0 ? 1 : startIndex + 2,
+              gridColumnEnd: endIndex === hours.length - 1 ? -1 : endIndex + 3,
+            }}
+          >
+            {paint?.gradient && (
+              <div
+                className="absolute inset-0"
+                style={{ backgroundImage: paint.gradient }}
+              />
+            )}
+            {(!paint?.gradient || layer.id === 'night') && (
+              <div
+                className="absolute inset-0"
+                style={{
+                  opacity: paint?.opacity,
+                  filter: paint?.matrix
+                    ? `url(#${filterId}-${layer.id})`
+                    : undefined,
+                }}
+              >
+                {layer.renderElement(animated)}
+              </div>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }

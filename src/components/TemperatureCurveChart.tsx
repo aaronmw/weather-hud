@@ -11,9 +11,11 @@ import {
   CANMORE_TZ,
   NUM_FORECASTED_HOURS,
 } from '@/lib/config'
-import { describeIconCode, type WeatherData } from '@/lib/ec-weather'
+import type { ForecastSlot } from '@/lib/forecast-preview'
+import { type WeatherData } from '@/lib/ec-weather'
 import { formatNumeric } from '@/lib/format'
 import type { HudAppearance } from '@/lib/hud-appearance'
+import type { HudColors } from '@/lib/hud-colors'
 import { getSunTimes } from '@/lib/sun'
 import { temperaturePoints } from '@/lib/temperature-trend'
 import styles from './TemperatureCurveChart.module.css'
@@ -23,6 +25,7 @@ export type IconPosition = 'bottom' | 'opposite' | 'marker'
 
 interface ChartProps {
   appearance: HudAppearance
+  colors: HudColors
   data: WeatherData | null
   currentDateMs: number
   animated: boolean
@@ -32,8 +35,7 @@ interface ChartProps {
   lineThickness: number
   markerJoinRounding: number
   smoothing: number
-  temperatureOffsets: number[]
-  conditionCodeOverrides: (string | null)[]
+  slots: (ForecastSlot | null)[]
   aqiOffsets: number[]
 }
 
@@ -47,18 +49,22 @@ const hourMs = 3_600_000
 function ChartLabel({
   circle,
   className,
+  children,
   ...props
 }: ComponentProps<'span'> & { circle: boolean }) {
   return (
     <span
       className={twJoin(className, circle && styles.circle)}
       {...props}
-    />
+    >
+      <span className={styles.labelInk}>{children}</span>
+    </span>
   )
 }
 
 export function TemperatureCurveChart({
   appearance,
+  colors,
   data,
   currentDateMs,
   animated,
@@ -68,8 +74,7 @@ export function TemperatureCurveChart({
   smoothing,
   lineThickness,
   markerJoinRounding,
-  temperatureOffsets,
-  conditionCodeOverrides,
+  slots,
   aqiOffsets,
 }: ChartProps) {
   const minute = Math.floor(currentDateMs / 60_000)
@@ -95,11 +100,9 @@ export function TemperatureCurveChart({
           CANMORE_TZ,
         )
         const isDaylight = date >= sunrise && date < sunset
-        const override = conditionCodeOverrides[i]
-        const iconCode = override ?? hour.iconCode
-        const condition = override
-          ? describeIconCode(override)
-          : hour.condition || describeIconCode(iconCode)
+        const slot = slots[i]!
+        const iconCode = slot.iconCode ?? hour.iconCode
+        const condition = slot.condition ?? hour.condition
         const icon = getConditionIcon(
           iconCode,
           iconVariant,
@@ -118,7 +121,7 @@ export function TemperatureCurveChart({
               : hourFormat
                   .formatToParts(date)
                   .find((part) => part.type === 'hour')?.value,
-          temp: hour.temp + (temperatureOffsets[i] ?? 0),
+          temp: slot.temp,
           hourIndex: Math.floor(date.getTime() / hourMs),
           iconCode,
           icon,
@@ -129,17 +132,10 @@ export function TemperatureCurveChart({
         }
       },
     )
-  }, [
-    data,
-    temperatureOffsets,
-    conditionCodeOverrides,
-    aqiOffsets,
-    minute,
-    iconVariant,
-  ])
+  }, [data, slots, aqiOffsets, minute, iconVariant])
   const points = temperaturePoints(
     hours.map((hour) => hour.temp),
-    data?.trendLookaheadTemp,
+    slots[NUM_FORECASTED_HOURS + 1]?.temp,
   )
   const count = hours.length || NUM_FORECASTED_HOURS + 1
   const columns = Array.from({ length: count }, (_, i) => {
@@ -159,10 +155,12 @@ export function TemperatureCurveChart({
       data-position={labelPosition}
       data-icons={iconPosition}
       data-hour-circles={appearance.hourCircles || undefined}
+      data-icon-circles={appearance.iconCircles || undefined}
       data-temp-circles={appearance.tempCircles || undefined}
       style={
         {
           '--trend-width': `${lineThickness}px`,
+          '--seam-blend-scale': appearance.seamBlend / 100,
           '--hour-size': `${appearance.hourSize}px`,
           '--hour-number-scale': appearance.numberSizeIncrease,
           '--temp-size': `${appearance.tempSize}px`,
@@ -179,6 +177,7 @@ export function TemperatureCurveChart({
         {!data && 'Loading forecast…'}
       </span>
       <ForecastScenes
+        colors={colors}
         hours={hours}
         animated={animated}
       />
@@ -191,7 +190,7 @@ export function TemperatureCurveChart({
             const pointStyle = { top: `${points[i]?.y ?? 50}%` }
             const icon = showIcon && (
               <ChartLabel
-                circle={iconPosition === 'marker'}
+                circle={appearance.iconCircles}
                 className={styles.icon}
                 style={iconPosition === 'bottom' ? undefined : pointStyle}
                 aria-hidden
@@ -253,9 +252,11 @@ export function TemperatureCurveChart({
             aria-hidden
           >
             <TemperatureTrendLine
+              color={colors.trend}
+              markerColor={colors['icon-background']}
               points={points}
               markerIndices={
-                iconPosition === 'marker'
+                iconPosition === 'marker' && appearance.iconCircles
                   ? columns.flatMap(({ showIcon }, i) => (showIcon ? [i] : []))
                   : []
               }

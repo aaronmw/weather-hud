@@ -4,25 +4,30 @@ export interface HudAppearance {
   hourSize: number
   numberSizeIncrease: number
   tempSize: number
+  iconCircles: boolean
   hourCircles: boolean
   tempCircles: boolean
   conditionIconSize: number
   iconWeight: 'thin' | 'light' | 'regular' | 'solid'
   sharpIcons: boolean
+  seamBlend: number
 }
 
 export const hudSizeRange = { min: 1, max: 512 } as const
 export const maxMarkerJoinRounding = 150
+export const maxSeamBlend = 200
 
 export const defaultAppearance: HudAppearance = {
   sizeUnit: 'px',
-  baseFont: 'Ubuntu Condensed',
+  baseFont: 'Lexend',
   hourSize: 32,
   numberSizeIncrease: 1.6,
   tempSize: 160,
+  iconCircles: true,
   hourCircles: true,
   tempCircles: false,
   conditionIconSize: 120,
   iconWeight: 'solid',
   sharpIcons: true,
+  seamBlend: 150,
 }

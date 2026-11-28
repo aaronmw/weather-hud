@@ -8,7 +8,8 @@
   --hour-growth: max(0px, var(--hour-box) - 3.6vh);
   /* The temperature box plus its 0.4em gap from the line. */
   --temp-growth: max(0px, var(--temp-box) + 0.4 * var(--temp-size) - 11.9vh);
-  --icon-growth: max(0px, var(--icon-size) - 15vh);
+  --icon-box: var(--icon-size);
+  --icon-growth: max(0px, var(--icon-box) - 15vh);
   --marker-radius: var(--icon-size);
   --top-reserve: calc(26% + var(--temp-growth));
   --bottom-reserve: 25%;
@@ -17,11 +18,10 @@
   container-type: size;
   width: 100%;
   height: 100%;
-  color: white;
 }
 
 .scenes {
-  --seam-half-width: min(2.5vw, 48px);
+  --seam-half-width: calc(min(2.5vw, 48px) * var(--seam-blend-scale));
   /* A one-pixel overlap covers fractional layout and transform rounding. */
   --bleed-x: calc(100cqw * var(--burn-in-bleed, 0) + 1px);
   --bleed-y: calc(100cqh * var(--burn-in-bleed, 0) + 1px);
@@ -30,13 +30,19 @@
   display: grid;
   overflow: hidden;
   pointer-events: none;
-  background: #102b39;
+  background: var(--hud-scene-backdrop);
 }
 
 .sceneRun {
   position: relative;
   grid-row: 1;
   overflow: hidden;
+}
+
+/* Each sky fades over the previous run, including its share of the backdrop. */
+.sceneRun[data-base-sky] {
+  background:
+    linear-gradient(var(--hud-scene-backdrop), var(--hud-scene-backdrop)), black;
 }
 
 .sceneRun[data-blend-left] {
@@ -83,6 +89,14 @@
   --hour-box: calc(2.5 * var(--hour-size));
 }
 
+.chart[data-icon-circles] {
+  --icon-box: calc(2 * var(--icon-size));
+}
+
+.chart[data-icons='bottom'][data-icon-circles] {
+  --icon-space-below: var(--icon-growth);
+}
+
 .chart[data-temp-circles] {
   --temp-box: calc(2 * var(--temp-size));
 }
@@ -117,6 +131,9 @@
 }
 
 .hour {
+  --ink: var(--hud-hour-foreground-ink);
+  --ink-alpha: var(--hud-hour-foreground-alpha);
+  --backing: var(--hud-hour-background);
   --circle-size: var(--hour-box);
   top: 2.2%;
   font-size: var(--hour-size);
@@ -156,6 +173,9 @@
 }
 
 .temperature {
+  --ink: var(--hud-temp-foreground-ink);
+  --ink-alpha: var(--hud-temp-foreground-alpha);
+  --backing: var(--hud-temp-background);
   --circle-size: var(--temp-box);
   top: 50%;
   transform: translate(-50%, calc(-100% - 0.4em - var(--label-clearance)));
@@ -176,6 +196,10 @@
 }
 
 .icon {
+  --ink: var(--hud-icon-foreground-ink);
+  --ink-alpha: var(--hud-icon-foreground-alpha);
+  --backing: var(--hud-icon-background);
+  --circle-size: var(--icon-box);
   bottom: 6%;
   font-size: var(--icon-size);
 }
@@ -209,18 +233,17 @@
 }
 
 .chart[data-icons='marker'] {
-  --icon-space-above: max(0px, var(--marker-radius) - 7vh);
+  --icon-space-above: max(0px, var(--icon-box) / 2 - 7vh);
   --icon-space-below: var(--icon-space-above);
 }
 
 .chart[data-icons='marker'] .column {
-  --label-clearance: max(var(--marker-radius), var(--half-stroke));
+  --label-clearance: max(calc(var(--icon-box) / 2), var(--half-stroke));
 }
 
 .chart[data-icons='marker'] .icon {
   bottom: auto;
   transform: translate(-50%, -50%);
-  --circle-size: calc(2 * var(--marker-radius));
   font-size: var(--marker-radius);
 }
 
@@ -233,14 +256,20 @@
   padding-inline: 0.25em;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: white;
-  color: black;
+  background: var(--backing);
   text-shadow: none;
   white-space: nowrap;
 }
 
-.circle .placeholder {
-  background: rgb(0 0 0 / 12%);
+.labelInk {
+  display: block;
+  color: var(--ink);
+  opacity: var(--ink-alpha);
+}
+
+/* The SVG paints line-mounted discs and joins as one silhouette. */
+.chart[aria-busy='false'][data-icons='marker'] .icon.circle {
+  background: transparent;
 }
 
 .airQuality {
@@ -253,5 +282,6 @@
   width: 1.1em;
   height: 0.65em;
   border-radius: 0.15em;
-  background: rgb(255 255 255 / 12%);
+  background: currentColor;
+  opacity: 0.12;
 }

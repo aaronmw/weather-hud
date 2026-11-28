@@ -20,7 +20,7 @@ browser. The dotfiles-managed router proxies it to strict upstream
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-The HUD uses Ubuntu Condensed by default and serves the font locally through [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts).
+The HUD uses Lexend by default and serves the font locally through [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts).
 
 ## Learn More
 
@@ -33,7 +33,7 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Development panel
 
-The gear opens the same `@aaronmw/dev-panel` used by Three Dee Blocks and Pong. Local development uses the built package in a sibling `../dev-panel` checkout. For a worktree, set `DEV_PANEL_PATH` in `.env.development.local` to that checkout’s absolute path. Its `dist/index.js` and `dist/panel.css` must exist when Next starts. The HUD can build and run without the private package.
+The gear opens the same `@aaronmw/dev-panel` used by Three Dee Blocks and Pong. `pnpm dev` loads the TypeScript and CSS directly from a sibling `../dev-panel` checkout or from `~/Projects/dev-panel` when working in a separate worktree. Edits to either file are picked up by the dev server. Set `DEV_PANEL_PATH` to select a different checkout. Without a checkout, development uses the installed package when available. CI skips checkout discovery, and the production HUD keeps the panel disabled.
 
 ## Deploy on Netlify
 

@@ -1,0 +1,35 @@
+/* Bound the shared panel itself, so its settings list owns scrolling and
+   the heading and footer stay within the popover. */
+.popover > :global(.dp-panel) {
+  max-height: 82vh;
+}
+
+.hours {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.hours button {
+  padding-inline: 0;
+}
+
+.hours button[aria-pressed='true'] {
+  background: var(--dp-accent, #a5c3db);
+  color: var(--dp-bg, #191b1e);
+}
+
+.adjust {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adjust input {
+  min-width: 0;
+  flex: 1;
+}
+
+.adjust button {
+  white-space: nowrap;
+}

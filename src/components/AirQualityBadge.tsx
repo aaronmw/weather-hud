@@ -10,11 +10,11 @@ function getAqiCategory(usAqi: number): string {
 }
 
 function getAqiBackgroundClass(usAqi: number): string {
-  if (usAqi <= 100) return 'bg-[#795500]'
-  if (usAqi <= 150) return 'bg-[#8a3f00]'
-  if (usAqi <= 200) return 'bg-[#760000]'
-  if (usAqi <= 300) return 'bg-[#4d225c]'
-  return 'bg-[#4b1928]'
+  if (usAqi <= 100) return 'bg-(--hud-aqi-moderate)'
+  if (usAqi <= 150) return 'bg-(--hud-aqi-sensitive)'
+  if (usAqi <= 200) return 'bg-(--hud-aqi-unhealthy)'
+  if (usAqi <= 300) return 'bg-(--hud-aqi-very-unhealthy)'
+  return 'bg-(--hud-aqi-hazardous)'
 }
 
 export function AirQualityBadge({
