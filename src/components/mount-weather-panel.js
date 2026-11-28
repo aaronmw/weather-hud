@@ -11,6 +11,16 @@ import { mountGoogleFontPicker } from './google-font-picker'
  * @param {(hidden: boolean) => void} onScreenshotChange
  */
 export function mountWeatherPanel(root, model, onScreenshotChange) {
+  const sizeField = (id, label) => ({
+    kind: 'number',
+    id,
+    label,
+    ...hudSizeRange,
+    step: 1,
+    unit: 'px',
+    get: () => model()[id],
+    set: (value) => model().onAppearanceChange({ [id]: value }),
+  })
   const fields = [
     {
       kind: 'group',
@@ -32,20 +42,21 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
               },
             ),
         },
-        ...[
-          ['hourSize', 'Hour size'],
-          ['tempSize', 'Temp size'],
-          ['conditionIconSize', 'Condition icon size'],
-        ].map(([id, label]) => ({
+        sizeField('hourSize', 'Hour size'),
+        {
           kind: 'number',
-          id,
-          label,
-          ...hudSizeRange,
-          step: 1,
-          unit: 'px',
-          get: () => model()[id],
-          set: (value) => model().onAppearanceChange({ [id]: value }),
-        })),
+          id: 'number-size-increase',
+          label: 'Number size increase',
+          min: 1,
+          max: 2,
+          step: 0.01,
+          unit: '×',
+          get: () => model().numberSizeIncrease,
+          set: (numberSizeIncrease) =>
+            model().onAppearanceChange({ numberSizeIncrease }),
+        },
+        sizeField('tempSize', 'Temp size'),
+        sizeField('conditionIconSize', 'Condition icon size'),
         ...[
           ['hourCircles', 'Hour circles'],
           ['tempCircles', 'Temperature circles'],

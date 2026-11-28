@@ -2,7 +2,8 @@
   position: relative;
   isolation: isolate;
   --half-stroke: calc(var(--trend-width) / 2);
-  --hour-box: var(--hour-size);
+  --hour-number-size: calc(var(--hour-size) * var(--hour-number-scale));
+  --hour-box: var(--hour-number-size);
   --temp-box: var(--temp-size);
   --hour-growth: max(0px, var(--hour-box) - 3.6vh);
   /* The temperature box plus its 0.4em gap from the line. */
@@ -84,6 +85,18 @@
   --circle-size: var(--hour-box);
   top: 2.2%;
   font-size: var(--hour-size);
+}
+
+.hour.circle {
+  width: var(--hour-box);
+  height: var(--hour-box);
+  padding: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.hourNumber {
+  display: block;
+  font-size: var(--hour-number-size);
 }
 
 .plot {

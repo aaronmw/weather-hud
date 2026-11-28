@@ -161,6 +161,7 @@ export function TemperatureCurveChart({
         {
           '--trend-width': `${lineThickness}px`,
           '--hour-size': `${appearance.hourSize}px`,
+          '--hour-number-scale': appearance.numberSizeIncrease,
           '--temp-size': `${appearance.tempSize}px`,
           '--icon-size': `${appearance.conditionIconSize}px`,
         } as CSSProperties
@@ -208,7 +209,9 @@ export function TemperatureCurveChart({
                   className={styles.hour}
                   circle={appearance.hourCircles}
                 >
-                  {hour?.time ?? <span className={styles.placeholder} />}
+                  <span className={i === 0 ? undefined : styles.hourNumber}>
+                    {hour?.time ?? <span className={styles.placeholder} />}
+                  </span>
                 </ChartLabel>
                 <div className={styles.plot}>
                   <ChartLabel

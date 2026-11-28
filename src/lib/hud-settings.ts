@@ -104,6 +104,12 @@ function restore(saved: Record<string, unknown>): Settings {
           ? a.baseFont
           : d.baseFont,
       hourSize: numberIn(sizes.hourSize, min, max, d.hourSize),
+      numberSizeIncrease: numberIn(
+        a.numberSizeIncrease,
+        1,
+        2,
+        d.numberSizeIncrease,
+      ),
       tempSize: numberIn(sizes.tempSize, min, max, d.tempSize),
       hourCircles:
         typeof a.hourCircles === 'boolean' ? a.hourCircles : d.hourCircles,
