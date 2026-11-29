@@ -40,7 +40,7 @@ export const defaultAppearance: HudAppearance = {
   sizeUnit: 'px',
   baseFont: 'Lexend',
   timeSize: 51.2,
-  colonBlinkRate: 0.5,
+  colonBlinkRate: 1,
   tempSize: 160,
   iconCircles: true,
   hourCircles: true,
@@ -52,7 +52,7 @@ export const defaultAppearance: HudAppearance = {
   sharpIcons: true,
   trendColorMode: 'solid',
   trendStrokeWidth: 0,
-  loadingIntervalMs: 500,
-  loadingCrossfadeMs: 0,
+  loadingIntervalMs: 200,
+  loadingCrossfadeMs: 50,
   seamBlend: 150,
 }
