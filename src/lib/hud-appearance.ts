@@ -14,9 +14,20 @@ export interface HudAppearance {
   sharpIcons: boolean
   trendColorMode: 'solid' | 'temperature'
   trendStrokeWidth: number
+  loadingIntervalMs: number
+  loadingCrossfadeMs: number
   seamBlend: number
 }
 
+export function conditionIconVariant({
+  sharpIcons,
+  iconWeight,
+}: HudAppearance) {
+  return sharpIcons ? (`sharp-${iconWeight}` as const) : iconWeight
+}
+
+export const loadingIntervalRange = { min: 100, max: 5000 } as const
+export const loadingCrossfadeRange = { min: 0, max: 5000 } as const
 export const hudSizeRange = { min: 1, max: 512 } as const
 export const maxMarkerJoinRounding = 150
 export const maxTrendStrokeWidth = 100
@@ -39,5 +50,7 @@ export const defaultAppearance: HudAppearance = {
   sharpIcons: true,
   trendColorMode: 'solid',
   trendStrokeWidth: 0,
+  loadingIntervalMs: 500,
+  loadingCrossfadeMs: 0,
   seamBlend: 150,
 }

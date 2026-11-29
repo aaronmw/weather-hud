@@ -108,6 +108,7 @@ export interface TrendMarker {
   index: number
   radius: number
   kind: 'condition' | 'badged-condition' | 'pop'
+  badgeAbove?: boolean
 }
 
 // At 100%, the construction circle is two-thirds the radius of the marker.

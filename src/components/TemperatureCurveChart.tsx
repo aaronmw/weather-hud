@@ -1,5 +1,6 @@
-import { useMemo, type ComponentProps, type CSSProperties } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import { twJoin } from 'tailwind-merge'
+import { ChartLabel } from './ChartLabel'
 import { AirQualityBadge } from './AirQualityBadge'
 import { ForecastScenes } from './ForecastScenes'
 import { Icon } from './Icon'
@@ -14,7 +15,7 @@ import {
 import type { ForecastSlot } from '@/lib/forecast-preview'
 import { type WeatherData } from '@/lib/ec-weather'
 import { formatNumeric } from '@/lib/format'
-import type { HudAppearance } from '@/lib/hud-appearance'
+import { conditionIconVariant, type HudAppearance } from '@/lib/hud-appearance'
 import type { HudColors } from '@/lib/hud-colors'
 import { getSunTimes } from '@/lib/sun'
 import type { TrendMarker } from '@/lib/marker-fillets'
@@ -27,7 +28,7 @@ export type IconPosition = 'bottom' | 'opposite' | 'marker'
 interface ChartProps {
   appearance: HudAppearance
   colors: HudColors
-  data: WeatherData | null
+  data: WeatherData
   currentDateMs: number
   animated: boolean
   iconPosition: IconPosition
@@ -46,24 +47,6 @@ const hourFormat = new Intl.DateTimeFormat('en-CA', {
   hour12: true,
 })
 
-function ChartLabel({
-  badge,
-  circle,
-  className,
-  children,
-  ...props
-}: ComponentProps<'span'> & { circle: boolean; badge?: React.ReactNode }) {
-  return (
-    <span
-      className={twJoin(className, circle && styles.circle)}
-      {...props}
-    >
-      <span className={styles.labelInk}>{children}</span>
-      {badge}
-    </span>
-  )
-}
-
 export function TemperatureCurveChart({
   appearance,
   colors,
@@ -81,11 +64,8 @@ export function TemperatureCurveChart({
 }: ChartProps) {
   const lineMountedIcons = iconPosition === 'marker' && appearance.iconCircles
   const minute = Math.floor(currentDateMs / 60_000)
-  const iconVariant = appearance.sharpIcons
-    ? (`sharp-${appearance.iconWeight}` as const)
-    : appearance.iconWeight
+  const iconVariant = conditionIconVariant(appearance)
   const hours = useMemo(() => {
-    if (!data) return []
     const current = {
       utc: new Date(minute * 60_000),
       temp: data.currentTemp,
@@ -139,13 +119,13 @@ export function TemperatureCurveChart({
     hours.map((hour) => hour.temp),
     slots[NUM_FORECASTED_HOURS + 1]?.temp,
   )
-  const count = hours.length || NUM_FORECASTED_HOURS + 1
-  const columns = Array.from({ length: count }, (_, i) => {
-    const hour = hours[i]
+  const columns = hours.map((hour, i) => {
     const showIcon =
-      !hideRepeatedIcons || i === 0 || hour?.icon !== hours[i - 1]?.icon
-    const hasPrecipitation = hour?.pop != null && hour.pop >= 50
-    return { hour, showIcon, hasPrecipitation }
+      !hideRepeatedIcons || i === 0 || hour.icon !== hours[i - 1]?.icon
+    const hasPrecipitation = hour.pop != null && hour.pop >= 50
+    const next = slots[i + 1]
+    const badgeAbove = Boolean(next && next.temp < hour.temp)
+    return { hour, showIcon, hasPrecipitation, badgeAbove }
   })
 
   return (
@@ -170,14 +150,7 @@ export function TemperatureCurveChart({
         } as CSSProperties
       }
       aria-label="Hourly weather"
-      aria-busy={!data}
     >
-      <span
-        className="sr-only"
-        role="status"
-      >
-        {!data && 'Loading forecast…'}
-      </span>
       <ForecastScenes
         colors={colors}
         hours={hours}
@@ -186,9 +159,12 @@ export function TemperatureCurveChart({
       <div className={styles.foreground}>
         <ol
           className={styles.columns}
-          style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+          style={{
+            gridTemplateColumns: `repeat(${hours.length}, minmax(0, 1fr))`,
+          }}
         >
-          {columns.map(({ hour, showIcon, hasPrecipitation }, i) => {
+          {columns.map((column, i) => {
+            const { hour, showIcon, hasPrecipitation, badgeAbove } = column
             const pointStyle = { top: `${points[i]?.y ?? 50}%` }
             const raindrop = hasPrecipitation && (
               <Icon
@@ -210,8 +186,7 @@ export function TemperatureCurveChart({
                 style={iconPosition === 'bottom' ? undefined : pointStyle}
                 aria-hidden
               >
-                {!hour && <span className={styles.placeholder} />}
-                {hour && !lineMountedIcons && (
+                {!lineMountedIcons && (
                   <Icon
                     name={hour.icon}
                     className={styles.iconGlyph}
@@ -223,6 +198,9 @@ export function TemperatureCurveChart({
               <li
                 key={i}
                 className={styles.column}
+                data-badge-above={
+                  (hasPrecipitation && showIcon && badgeAbove) || undefined
+                }
                 data-raindrop={
                   hasPrecipitation ? (showIcon ? 'badge' : 'marker') : undefined
                 }
@@ -230,10 +208,10 @@ export function TemperatureCurveChart({
                 <ChartLabel
                   className={styles.hour}
                   circle={appearance.hourCircles}
-                  data-daylight={hour?.isDaylight || undefined}
+                  data-daylight={hour.isDaylight || undefined}
                 >
                   <span className={i === 0 ? undefined : styles.hourNumber}>
-                    {hour?.time ?? <span className={styles.placeholder} />}
+                    {hour.time}
                   </span>
                 </ChartLabel>
                 <div className={styles.plot}>
@@ -242,24 +220,17 @@ export function TemperatureCurveChart({
                     circle={appearance.tempCircles}
                     style={pointStyle}
                   >
-                    {hour ? (
-                      `${formatNumeric(hour.temp)}°`
-                    ) : (
-                      <span className={styles.placeholder} />
-                    )}
+                    {formatNumeric(hour.temp)}°
                   </ChartLabel>
                   {iconPosition !== 'bottom' && icon}
                   {!showIcon && raindrop}
                 </div>
-                {hour && (
-                  <span className="sr-only">
-                    {hour.condition}
-                    {hasPrecipitation &&
-                      `, ${hour.pop}% chance of precipitation`}
-                  </span>
-                )}
+                <span className="sr-only">
+                  {hour.condition}
+                  {hasPrecipitation && `, ${hour.pop}% chance of precipitation`}
+                </span>
                 {iconPosition === 'bottom' && icon}
-                {hour?.aqi != null && hour.aqi > 50 && (
+                {hour.aqi != null && hour.aqi > 50 && (
                   <span className={styles.airQuality}>
                     <AirQualityBadge
                       value={hour.aqi}
@@ -284,7 +255,7 @@ export function TemperatureCurveChart({
               points={points}
               conditionIcons={hours.map(({ icon }) => icon)}
               markers={columns.flatMap<TrendMarker>(
-                ({ showIcon, hasPrecipitation }, index) => {
+                ({ showIcon, hasPrecipitation, badgeAbove }, index) => {
                   if (!showIcon && hasPrecipitation)
                     return [
                       {
@@ -298,6 +269,7 @@ export function TemperatureCurveChart({
                       {
                         index,
                         radius: appearance.conditionIconSize,
+                        badgeAbove,
                         kind: hasPrecipitation
                           ? 'badged-condition'
                           : 'condition',

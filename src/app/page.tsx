@@ -1,6 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import { LoadingConditionMarker } from '@/components/LoadingConditionMarker'
 import { PreventBurnIn } from '@/components/PreventBurnIn'
 import { TemperatureCurveChart } from '@/components/TemperatureCurveChart'
 import {
@@ -161,7 +162,7 @@ export default function Home() {
     [data, settings, currentHour],
   )
   const {
-    selectedHours,
+    selectedHour,
     aqiOffsets,
     labelPosition,
     iconPosition,
@@ -222,14 +223,8 @@ export default function Home() {
       popOverrides={settings.popOverrides}
       temperatureOffsets={settings.temperatureOffsets}
       conditionCodeOverrides={settings.conditionCodeOverrides}
-      selectedHours={selectedHours}
-      onToggleHour={(index) =>
-        updateHudSettings(({ selectedHours }) => ({
-          selectedHours: selectedHours.includes(index)
-            ? selectedHours.filter((i) => i !== index)
-            : [...selectedHours, index].sort((a, b) => a - b),
-        }))
-      }
+      selectedHour={selectedHour}
+      onSelectHour={(selectedHour) => updateHudSettings({ selectedHour })}
       onEditForecast={applyEdit}
       aqiOffsets={aqiOffsets}
       labelPosition={labelPosition}
@@ -291,27 +286,34 @@ export default function Home() {
       className="relative flex h-screen w-screen flex-col overflow-hidden bg-black"
       style={hudStyle}
     >
-      <PreventBurnIn
-        className="min-h-0 w-full flex-1"
-        scaleTo={0.95}
-        speedPxPerSecond={BURN_IN_BOUNCE_SPEED_PX_PER_SECOND}
-      >
-        <TemperatureCurveChart
+      {data ? (
+        <PreventBurnIn
+          className="min-h-0 w-full flex-1"
+          scaleTo={0.95}
+          speedPxPerSecond={BURN_IN_BOUNCE_SPEED_PX_PER_SECOND}
+        >
+          <TemperatureCurveChart
+            appearance={appearance}
+            colors={colors}
+            data={data}
+            currentDateMs={now}
+            animated={weatherAnimationsEnabled}
+            labelPosition={labelPosition}
+            iconPosition={iconPosition}
+            markerJoinRounding={markerJoinRounding}
+            hideRepeatedIcons={hideRepeatedIcons}
+            smoothing={smoothing}
+            lineThickness={lineThickness}
+            slots={slots}
+            aqiOffsets={aqiOffsets}
+          />
+        </PreventBurnIn>
+      ) : (
+        <LoadingConditionMarker
           appearance={appearance}
-          colors={colors}
-          data={data}
-          currentDateMs={now}
           animated={weatherAnimationsEnabled}
-          labelPosition={labelPosition}
-          iconPosition={iconPosition}
-          markerJoinRounding={markerJoinRounding}
-          hideRepeatedIcons={hideRepeatedIcons}
-          smoothing={smoothing}
-          lineThickness={lineThickness}
-          slots={slots}
-          aqiOffsets={aqiOffsets}
         />
-      </PreventBurnIn>
+      )}
       {(data?.location || lastSyncedText) && (
         <div
           className="absolute right-0 bottom-4 left-0 flex justify-center gap-2 text-[16px] text-(--hud-caption) opacity-30"

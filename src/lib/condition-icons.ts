@@ -68,6 +68,15 @@ const nightIconMap: Partial<Record<WeatherIconName, WeatherIconName>> = {
   'sun-dust': 'smog',
 }
 
+export const conditionIconNames = Array.from(
+  new Set<WeatherIconName>([
+    iconMap['00'],
+    ...Object.values(iconMap),
+    ...Object.values(nightIconMap),
+    'cloud',
+  ]),
+)
+
 const CLEAR_CODES = new Set(['00', '31'])
 const PARTLY_CLOUDY_CODES = new Set(['01', '02', '03', '04', '05', '32'])
 const CLOUD_CODES = new Set([

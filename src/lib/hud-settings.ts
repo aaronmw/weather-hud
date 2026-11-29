@@ -12,6 +12,8 @@ import {
 import {
   defaultAppearance,
   hudSizeRange,
+  loadingIntervalRange,
+  loadingCrossfadeRange,
   maxMarkerJoinRounding,
   maxSeamBlend,
   maxTrendStrokeWidth,
@@ -21,7 +23,7 @@ const storageKey = 'weather-hud:dev-settings:v1'
 const defaults = {
   appearance: defaultAppearance,
   colors: {} as Partial<HudColors>,
-  selectedHours: [0],
+  selectedHour: 0,
   temperatureOverrides: Array<number | null>(slotCount).fill(null),
   popOverrides: Array<number | null>(hours).fill(null),
   temperatureOffsets: Array<number>(hours).fill(0),
@@ -174,18 +176,33 @@ function restore(saved: Record<string, unknown>): Settings {
         maxTrendStrokeWidth,
         d.trendStrokeWidth,
       ),
+      loadingIntervalMs: numberIn(
+        a.loadingIntervalMs,
+        loadingIntervalRange.min,
+        loadingIntervalRange.max,
+        d.loadingIntervalMs,
+      ),
+      loadingCrossfadeMs: numberIn(
+        a.loadingCrossfadeMs,
+        loadingCrossfadeRange.min,
+        loadingCrossfadeRange.max,
+        d.loadingCrossfadeMs,
+      ),
       seamBlend: numberIn(a.seamBlend, 0, maxSeamBlend, d.seamBlend),
     },
-    selectedHours: Array.isArray(saved.selectedHours)
-      ? Array.from(
-          new Set(
-            saved.selectedHours.filter(
-              (i): i is number =>
-                Number.isInteger(i) && i >= 0 && i < slotCount,
-            ),
-          ),
-        )
-      : [Math.trunc(numberIn(saved.selectedHour, 0, hours - 1, 0))],
+    selectedHour: Math.trunc(
+      numberIn(
+        saved.selectedHour ??
+          (Array.isArray(saved.selectedHours)
+            ? saved.selectedHours.find(
+                (i) => Number.isInteger(i) && i >= 0 && i < slotCount,
+              )
+            : undefined),
+        0,
+        slotCount - 1,
+        0,
+      ),
+    ),
     temperatureOverrides: defaults.temperatureOverrides.map((_, i) => {
       const value = Array.isArray(saved.temperatureOverrides)
         ? saved.temperatureOverrides[i]

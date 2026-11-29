@@ -1,13 +1,16 @@
 import { forecastConditionChoices } from '@/lib/ec-weather'
-import { slotCount, visibleSlots } from '@/lib/forecast-preview'
+import {
+  activeForecastHour,
+  hasForecastOverride,
+  slotCount,
+  visibleSlots,
+} from '@/lib/forecast-preview'
 import type { DevPanelProps } from './DevPanel'
 
 type GetModel = () => DevPanelProps
 
-function selected(model: DevPanelProps, visibleOnly = false) {
-  return model.selectedHours.filter(
-    (i) => model.slots[i] && (!visibleOnly || i < visibleSlots),
-  )
+function activeHour(model: DevPanelProps) {
+  return activeForecastHour(model.slots, model.selectedHour)
 }
 
 function button(
@@ -39,31 +42,77 @@ function fieldRow(host: HTMLElement, label: string, control: HTMLElement) {
 function mountHours(host: HTMLElement, signal: AbortSignal, get: GetModel) {
   const group = host.ownerDocument.createElement('div')
   group.className = 'forecast-hours'
-  group.setAttribute('role', 'group')
+  group.setAttribute('role', 'tablist')
   group.setAttribute('aria-label', 'Forecast hours')
-  host.append(group)
+  const panel = host.ownerDocument.createElement('div')
+  panel.id = 'weather-preview-hour-panel'
+  panel.setAttribute('role', 'tabpanel')
+  host.append(group, panel)
   const buttons = Array.from({ length: slotCount }, (_, i) => {
-    const item = button(
+    const tab = button(
       group,
       i === 0 ? 'Now' : `+${i}h`,
-      () => get().onToggleHour(i),
+      () => get().onSelectHour(i),
       signal,
     )
-    if (i === visibleSlots) {
-      item.title = 'Trend line only'
-      item.setAttribute('aria-label', `+${i}h, trend line only`)
-    }
-    return item
+    tab.id = `weather-preview-tab-${i}`
+    tab.setAttribute('role', 'tab')
+    tab.setAttribute('aria-controls', panel.id)
+    if (i === visibleSlots) tab.title = 'Trend line only'
+    return tab
   })
-  function refresh() {
-    const { slots, selectedHours } = get()
-    buttons.forEach((item, i) => {
-      item.disabled = !slots[i]
-      item.setAttribute(
-        'aria-pressed',
-        String(!item.disabled && selectedHours.includes(i)),
-      )
+  group.addEventListener(
+    'keydown',
+    (event) => {
+      const available = buttons.filter((tab) => !tab.disabled)
+      const i = available.indexOf(event.target as HTMLButtonElement)
+      if (i < 0) return
+      let next: HTMLButtonElement
+      switch (event.key) {
+        case 'Home':
+          next = available[0]
+          break
+        case 'End':
+          next = available[available.length - 1]
+          break
+        case 'ArrowLeft':
+          next = available[(i + available.length - 1) % available.length]
+          break
+        case 'ArrowRight':
+          next = available[(i + 1) % available.length]
+          break
+        default:
+          return
+      }
+      event.preventDefault()
+      next.focus()
+      next.click()
+    },
+    { signal },
+  )
+  const fields = [
+    mountCondition(panel, signal, get),
+    mountNumber(panel, signal, get, 'temperature'),
+    mountNumber(panel, signal, get, 'pop'),
+    mountNumber(panel, signal, get, 'aqi'),
+  ]
+  const resetHour = button(
+    panel,
+    'Reset this hour',
+    () => get().onEditForecast({ kind: 'resetHour' }),
+    signal,
+  )
+  function refresh(except?: HTMLElement) {
+    const model = get()
+    const hour = activeHour(model)
+    buttons.forEach((tab, i) => {
+      tab.disabled = !model.slots[i]
+      tab.tabIndex = i === hour ? 0 : -1
+      tab.setAttribute('aria-selected', String(i === hour))
     })
+    panel.setAttribute('aria-labelledby', buttons[hour].id)
+    fields.forEach((field) => field.refresh(except))
+    resetHour.disabled = !hasForecastOverride(model, hour)
   }
   refresh()
   return { refresh }
@@ -80,7 +129,7 @@ function mountCondition(host: HTMLElement, signal: AbortSignal, get: GetModel) {
       ({ label, value }) => new Option(label, value),
     ),
   )
-  fieldRow(host, 'Condition', input)
+  const row = fieldRow(host, 'Condition', input)
   input.addEventListener(
     'change',
     () => {
@@ -91,17 +140,15 @@ function mountCondition(host: HTMLElement, signal: AbortSignal, get: GetModel) {
   )
   function refresh() {
     const model = get()
-    const indices = selected(model, true)
-    const names = new Set(indices.map((i) => model.slots[i]?.condition))
-    const name = model.slots[indices[0]]?.condition ?? ''
-    const isLive = indices.every((i) => !model.conditionCodeOverrides[i])
+    const i = activeHour(model)
+    const slot = model.slots[i]
+    const name = slot?.condition ?? ''
+    const override = model.conditionCodeOverrides[i]
     const choice =
-      names.size === 1 &&
-      !isLive &&
-      forecastConditionChoices.find((c) => c.label === name)
-    input.disabled = !indices.length
-    const currentLabel =
-      names.size > 1 ? 'Mixed' : name && isLive ? `Live · ${name}` : name || '—'
+      override && forecastConditionChoices.find((c) => c.label === name)
+    row.hidden = i >= visibleSlots
+    input.disabled = !slot || row.hidden
+    const currentLabel = name && !override ? `Live · ${name}` : name || '—'
     if (current.textContent !== currentLabel) current.textContent = currentLabel
     current.hidden = Boolean(choice)
     const value = choice ? choice.value : ''
@@ -155,7 +202,6 @@ function mountNumber(
   const controls = host.ownerDocument.createElement('div')
   controls.className = 'forecast-adjust'
   row.append(controls)
-  const nudges: HTMLButtonElement[] = []
   let slider: HTMLInputElement | undefined
   if (range) {
     slider = host.ownerDocument.createElement('input')
@@ -170,22 +216,6 @@ function mountNumber(
       { signal },
     )
     controls.append(slider)
-  } else {
-    for (const delta of [-1, 1]) {
-      const nudge = button(
-        controls,
-        delta < 0 ? '−1°' : '+1°',
-        () => get().onEditForecast({ kind: 'nudge', value: delta }),
-        signal,
-      )
-      nudge.setAttribute(
-        'aria-label',
-        delta < 0
-          ? 'Decrease temperature by one degree'
-          : 'Increase temperature by one degree',
-      )
-      nudges.push(nudge)
-    }
   }
   controls.append(input)
   input.addEventListener(
@@ -201,57 +231,83 @@ function mountNumber(
   )
   function refresh(except?: HTMLElement) {
     const model = get()
-    const indices = selected(model, kind !== 'temperature')
-    const values = new Set(indices.map((i) => read(model, i)))
-    const value = values.size === 1 ? [...values][0] : undefined
-    input.disabled = !indices.length
-    input.placeholder = values.size > 1 ? 'Mixed' : '—'
+    const i = activeHour(model)
+    row.hidden = i >= visibleSlots && kind !== 'temperature'
+    input.disabled = !model.slots[i] || row.hidden
+    const value = input.disabled ? null : read(model, i)
+    input.placeholder = '—'
     if (input !== except) input.value = value == null ? '' : String(value)
     if (slider) {
       slider.disabled = input.disabled
-      slider.hidden = values.size > 1
       if (slider !== except) slider.value = String(value ?? 0)
     }
-    nudges.forEach((b) => {
-      b.disabled = input.disabled
-    })
   }
   input.addEventListener('blur', () => refresh(), { signal })
   refresh()
   return { refresh }
 }
 
-export function forecastPreviewFields(model: GetModel) {
-  const custom = (
-    id: string,
-    label: string,
-    mount: (
-      host: HTMLElement,
-      signal: AbortSignal,
-      get: GetModel,
-    ) => { refresh(except?: HTMLElement): void },
-  ) => ({
-    kind: 'custom',
-    id,
-    label,
-    mount: (host: HTMLElement, signal: AbortSignal) =>
-      mount(host, signal, model),
+function mountAllTemperatures(
+  host: HTMLElement,
+  signal: AbortSignal,
+  get: GetModel,
+) {
+  const row = host.ownerDocument.createElement('div')
+  row.className = 'dp-row'
+  const controls = host.ownerDocument.createElement('div')
+  controls.className = 'forecast-adjust'
+  row.append('All temperatures', controls)
+  host.append(row)
+  const nudges = [-1, 1].map((delta) => {
+    const control = button(
+      controls,
+      delta < 0 ? '−1°' : '+1°',
+      () => get().onEditForecast({ kind: 'nudgeAll', value: delta }),
+      signal,
+    )
+    control.setAttribute(
+      'aria-label',
+      delta < 0
+        ? 'Lower all temperatures by one degree'
+        : 'Raise all temperatures by one degree',
+    )
+    return control
   })
+  function refresh() {
+    for (const nudge of nudges) nudge.disabled = !get().slots.some(Boolean)
+  }
+  refresh()
+  return { refresh }
+}
+
+export function forecastPreviewFields(model: GetModel) {
   return [
-    custom('hour', 'Forecast hours', mountHours),
-    custom('forecast-condition', 'Condition', mountCondition),
-    custom('temperature', 'Temperature', (host, signal, get) =>
-      mountNumber(host, signal, get, 'temperature'),
-    ),
-    custom('forecast-pop', 'POP %', (host, signal, get) =>
-      mountNumber(host, signal, get, 'pop'),
-    ),
+    {
+      kind: 'custom',
+      id: 'hour',
+      label:
+        'Forecast hours, condition, temperature, POP, AQI and reset this hour',
+      mount: (host: HTMLElement, signal: AbortSignal) =>
+        mountHours(host, signal, model),
+    },
+    {
+      kind: 'custom',
+      id: 'all-temperatures',
+      label: 'All temperatures',
+      mount: (host: HTMLElement, signal: AbortSignal) =>
+        mountAllTemperatures(host, signal, model),
+    },
     {
       kind: 'action',
       id: 'live-forecast',
       label: 'Use live forecast',
       run: () => model().onEditForecast({ kind: 'reset' }),
-      disabled: () => !selected(model()).length,
+      disabled: () => {
+        const settings = model()
+        return !settings.temperatureOverrides.some((_, i) =>
+          hasForecastOverride(settings, i),
+        )
+      },
     },
     {
       kind: 'action',
@@ -260,8 +316,5 @@ export function forecastPreviewFields(model: GetModel) {
       run: () => model().onRandomizeForecast(),
       disabled: () => !model().canRandomize,
     },
-    custom('aqi-offset', 'AQI offset', (host, signal, get) =>
-      mountNumber(host, signal, get, 'aqi'),
-    ),
   ]
 }

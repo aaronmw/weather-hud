@@ -248,10 +248,14 @@
 
 .rainBadge {
   --drop-size: var(--rain-badge-size);
-  /* Centre the badge on the lower-right perimeter of the condition disc. */
+  /* Place the centre on the 45° diagonal of the condition disc. */
   left: 85.36%;
   top: 85.36%;
   background: var(--hud-pop-background);
+}
+
+.column[data-badge-above] .rainBadge {
+  top: 14.64%;
 }
 
 .chart[data-icons='marker'][data-icon-circles] .rainBadge {
@@ -263,7 +267,8 @@
 }
 
 .chart[data-icons='marker'][data-position='below']
-  .column[data-raindrop='badge'] {
+  .column[data-raindrop='badge']:not([data-badge-above]),
+.chart[data-icons='marker'][data-position='above'] .column[data-badge-above] {
   --rain-clearance: calc(0.3536 * var(--icon-box) + var(--rain-badge-size) / 2);
 }
 
@@ -304,10 +309,6 @@
   );
 }
 
-.chart[aria-busy='true'][data-icons='marker'] .icon.circle {
-  box-shadow: 0 0 0 var(--trend-stroke) var(--backing);
-}
-
 .chart[data-icons='marker'] .icon {
   bottom: auto;
   transform: translate(-50%, -50%);
@@ -335,7 +336,7 @@
 }
 
 /* The SVG paints line-mounted discs and joins as one silhouette. */
-.chart[aria-busy='false'][data-icons='marker'] .icon.circle {
+.chart[data-icons='marker'] .icon.circle {
   background: transparent;
 }
 
@@ -344,11 +345,48 @@
   font-size: min(3vh, 16cqw);
 }
 
-.placeholder {
-  display: inline-block;
-  width: 1.1em;
-  height: 0.65em;
-  border-radius: 0.15em;
-  background: currentColor;
-  opacity: 0.12;
+/* The loading glyphs share one stationary condition marker. */
+.loading {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+.loading .icon {
+  --circle-size: calc(2 * var(--icon-size));
+  position: relative;
+  inset: auto;
+  transform: none;
+  line-height: 1;
+}
+
+.loading .icon.circle {
+  box-shadow: 0 0 0 var(--trend-stroke) var(--backing);
+}
+
+.loadingGlyphs {
+  display: grid;
+  place-items: center;
+}
+
+.loadingGlyphs > * {
+  grid-area: 1 / 1;
+}
+
+.fadeIn,
+.fadeOut {
+  animation: loading-fade var(--loading-fade) linear both;
+}
+
+.fadeOut {
+  animation-direction: reverse;
+}
+
+@keyframes loading-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }

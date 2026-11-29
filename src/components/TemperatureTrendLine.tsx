@@ -177,19 +177,22 @@ export function TemperatureTrendLine({
             />
           ))}
         </g>
+        {badges.length > 0 && strokeWidth > 0 && (
+          <g id={`${id}-badge-outline`}>{outline('currentColor')}</g>
+        )}
         <g id={`${id}-badges`}>
-          {badges.map(({ index, radius }) => (
-            <g
+          {badges.map(({ index, radius, badgeAbove }) => (
+            <PopBadgeShape
               key={index}
-              transform={`translate(${pixels[index].x} ${pixels[index].y})`}
-            >
-              <PopBadgeShape
-                radius={radius}
-                badgeRadius={badgeRadius}
-                strokeWidth={strokeWidth}
-                rounding={markerJoinRounding / 2}
-              />
-            </g>
+              id={`${id}-badge-${index}`}
+              outlineHref={`#${id}-badge-outline`}
+              center={pixels[index]}
+              above={Boolean(badgeAbove)}
+              radius={radius}
+              badgeRadius={badgeRadius}
+              strokeWidth={strokeWidth}
+              rounding={markerJoinRounding / 2}
+            />
           ))}
         </g>
         {cutOutOutline && (

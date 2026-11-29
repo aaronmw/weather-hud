@@ -21,7 +21,7 @@ export interface DevPanelProps extends HudAppearance, ForecastSettings {
   canRandomize: boolean
   onRandomizeForecast: () => void
   slots: (ForecastSlot | null)[]
-  onToggleHour: (index: number) => void
+  onSelectHour: (index: number) => void
   onEditForecast: (edit: ForecastEdit) => void
   labelPosition: LabelPosition
   onLabelPositionChange: (position: LabelPosition) => void

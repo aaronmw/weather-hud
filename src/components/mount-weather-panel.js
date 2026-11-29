@@ -3,6 +3,8 @@ import { hudSettingsCopy } from '@/lib/hud-settings'
 import { forecastPreviewFields } from './forecast-preview-fields'
 import {
   hudSizeRange,
+  loadingIntervalRange,
+  loadingCrossfadeRange,
   maxMarkerJoinRounding,
   maxSeamBlend,
   maxTrendStrokeWidth,
@@ -16,13 +18,19 @@ import { mountGoogleFontPicker } from './google-font-picker'
  * @param {(hidden: boolean) => void} onScreenshotChange
  */
 export function mountWeatherPanel(root, model, onScreenshotChange) {
-  const sizeField = (id, label) => ({
+  const appearanceNumber = (
+    id,
+    label,
+    range = hudSizeRange,
+    unit = 'px',
+    step = 1,
+  ) => ({
     kind: 'number',
     id,
     label,
-    ...hudSizeRange,
-    step: 1,
-    unit: 'px',
+    ...range,
+    step,
+    unit,
     get: () => model()[id],
     set: (value) => model().onAppearanceChange({ [id]: value }),
   })
@@ -52,8 +60,8 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
       id: 'raindrops',
       label: 'POP',
       fields: [
-        sizeField('rainMarkerSize', 'POP marker size'),
-        sizeField('rainBadgeSize', 'POP badge size'),
+        appearanceNumber('rainMarkerSize', 'POP marker size'),
+        appearanceNumber('rainBadgeSize', 'POP badge size'),
       ],
     },
     {
@@ -76,7 +84,7 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
               },
             ),
         },
-        sizeField('hourSize', 'Hour size'),
+        appearanceNumber('hourSize', 'Hour size'),
         {
           kind: 'number',
           id: 'number-size-increase',
@@ -89,8 +97,8 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           set: (numberSizeIncrease) =>
             model().onAppearanceChange({ numberSizeIncrease }),
         },
-        sizeField('tempSize', 'Temp size'),
-        sizeField('conditionIconSize', 'Condition icon size'),
+        appearanceNumber('tempSize', 'Temp size'),
+        appearanceNumber('conditionIconSize', 'Condition icon size'),
         {
           kind: 'choice',
           id: 'icon-weight',
@@ -111,6 +119,27 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           get: () => model().sharpIcons,
           set: (sharpIcons) => model().onAppearanceChange({ sharpIcons }),
         },
+      ],
+    },
+    {
+      kind: 'group',
+      id: 'loading',
+      label: 'Loading marker',
+      fields: [
+        appearanceNumber(
+          'loadingIntervalMs',
+          'Icon interval',
+          loadingIntervalRange,
+          'ms',
+          50,
+        ),
+        appearanceNumber(
+          'loadingCrossfadeMs',
+          'Crossfade duration',
+          loadingCrossfadeRange,
+          'ms',
+          50,
+        ),
       ],
     },
     {
