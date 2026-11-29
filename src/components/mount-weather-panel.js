@@ -34,30 +34,27 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
     get: () => model().colors[key],
     set: (value) => model().onColorChange(key, value),
   })
-  const markerColors = new Set(
-    markerPalettes.flatMap(({ foreground, background }) => [
-      foreground,
-      background,
-    ]),
-  )
   const fields = [
     {
       kind: 'group',
       id: 'markers',
       label: 'Markers',
-      fields: markerPalettes.flatMap(
-        ({ toggle, label, foreground, background }) => [
-          {
-            kind: 'toggle',
-            id: toggle,
-            label,
-            get: () => model()[toggle],
-            set: (value) => model().onAppearanceChange({ [toggle]: value }),
-          },
-          colorField(foreground),
-          colorField(background),
-        ],
-      ),
+      fields: markerPalettes.map(({ toggle, label }) => ({
+        kind: 'toggle',
+        id: toggle,
+        label,
+        get: () => model()[toggle],
+        set: (value) => model().onAppearanceChange({ [toggle]: value }),
+      })),
+    },
+    {
+      kind: 'group',
+      id: 'raindrops',
+      label: 'POP',
+      fields: [
+        sizeField('rainMarkerSize', 'POP marker size'),
+        sizeField('rainBadgeSize', 'POP badge size'),
+      ],
     },
     {
       kind: 'group',
@@ -120,14 +117,6 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
       kind: 'group',
       id: 'colors',
       label: 'Colours',
-      fields: hudColorKeys
-        .filter((key) => !markerColors.has(key))
-        .map(colorField),
-    },
-    {
-      kind: 'group',
-      id: 'trend',
-      label: 'Temperature trend',
       fields: [
         {
           kind: 'choice',
@@ -141,6 +130,14 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           set: (trendColorMode) =>
             model().onAppearanceChange({ trendColorMode }),
         },
+        ...hudColorKeys.map(colorField),
+      ],
+    },
+    {
+      kind: 'group',
+      id: 'trend',
+      label: 'Temperature trend',
+      fields: [
         {
           kind: 'choice',
           id: 'label-position',
@@ -226,8 +223,6 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           unit: '%',
           get: () => model().markerJoinRounding,
           set: (value) => model().onMarkerJoinRoundingChange(value),
-          disabled: () =>
-            model().iconPosition !== 'marker' || !model().iconCircles,
         },
         {
           kind: 'toggle',

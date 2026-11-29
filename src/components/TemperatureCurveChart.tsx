@@ -17,6 +17,7 @@ import { formatNumeric } from '@/lib/format'
 import type { HudAppearance } from '@/lib/hud-appearance'
 import type { HudColors } from '@/lib/hud-colors'
 import { getSunTimes } from '@/lib/sun'
+import type { TrendMarker } from '@/lib/marker-fillets'
 import { temperaturePoints } from '@/lib/temperature-trend'
 import styles from './TemperatureCurveChart.module.css'
 
@@ -46,17 +47,19 @@ const hourFormat = new Intl.DateTimeFormat('en-CA', {
 })
 
 function ChartLabel({
+  badge,
   circle,
   className,
   children,
   ...props
-}: ComponentProps<'span'> & { circle: boolean }) {
+}: ComponentProps<'span'> & { circle: boolean; badge?: React.ReactNode }) {
   return (
     <span
       className={twJoin(className, circle && styles.circle)}
       {...props}
     >
       <span className={styles.labelInk}>{children}</span>
+      {badge}
     </span>
   )
 }
@@ -76,6 +79,7 @@ export function TemperatureCurveChart({
   slots,
   aqiOffsets,
 }: ChartProps) {
+  const lineMountedIcons = iconPosition === 'marker' && appearance.iconCircles
   const minute = Math.floor(currentDateMs / 60_000)
   const iconVariant = appearance.sharpIcons
     ? (`sharp-${appearance.iconWeight}` as const)
@@ -121,6 +125,7 @@ export function TemperatureCurveChart({
                   .formatToParts(date)
                   .find((part) => part.type === 'hour')?.value,
           temp: slot.temp,
+          pop: slot.pop,
           iconCode,
           icon,
           isDaylight,
@@ -139,7 +144,8 @@ export function TemperatureCurveChart({
     const hour = hours[i]
     const showIcon =
       !hideRepeatedIcons || i === 0 || hour?.icon !== hours[i - 1]?.icon
-    return { hour, showIcon }
+    const hasPrecipitation = hour?.pop != null && hour.pop >= 50
+    return { hour, showIcon, hasPrecipitation }
   })
 
   return (
@@ -159,6 +165,8 @@ export function TemperatureCurveChart({
           '--hour-number-scale': appearance.numberSizeIncrease,
           '--temp-size': `${appearance.tempSize}px`,
           '--icon-size': `${appearance.conditionIconSize}px`,
+          '--rain-marker-size': `${appearance.rainMarkerSize}px`,
+          '--rain-badge-size': `${appearance.rainBadgeSize}px`,
         } as CSSProperties
       }
       aria-label="Hourly weather"
@@ -180,22 +188,34 @@ export function TemperatureCurveChart({
           className={styles.columns}
           style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
         >
-          {columns.map(({ hour, showIcon }, i) => {
+          {columns.map(({ hour, showIcon, hasPrecipitation }, i) => {
             const pointStyle = { top: `${points[i]?.y ?? 50}%` }
+            const raindrop = hasPrecipitation && (
+              <Icon
+                name="droplet"
+                variant={iconVariant}
+                className={twJoin(
+                  styles.raindrop,
+                  showIcon ? styles.rainBadge : styles.rainMarker,
+                )}
+                style={showIcon ? undefined : pointStyle}
+                aria-hidden
+              />
+            )
             const icon = showIcon && (
               <ChartLabel
+                badge={raindrop}
                 circle={appearance.iconCircles}
                 className={styles.icon}
                 style={iconPosition === 'bottom' ? undefined : pointStyle}
                 aria-hidden
               >
-                {hour ? (
+                {!hour && <span className={styles.placeholder} />}
+                {hour && !lineMountedIcons && (
                   <Icon
                     name={hour.icon}
                     className={styles.iconGlyph}
                   />
-                ) : (
-                  <span className={styles.placeholder} />
                 )}
               </ChartLabel>
             )
@@ -203,6 +223,9 @@ export function TemperatureCurveChart({
               <li
                 key={i}
                 className={styles.column}
+                data-raindrop={
+                  hasPrecipitation ? (showIcon ? 'badge' : 'marker') : undefined
+                }
               >
                 <ChartLabel
                   className={styles.hour}
@@ -226,8 +249,15 @@ export function TemperatureCurveChart({
                     )}
                   </ChartLabel>
                   {iconPosition !== 'bottom' && icon}
+                  {!showIcon && raindrop}
                 </div>
-                {hour && <span className="sr-only">{hour.condition}</span>}
+                {hour && (
+                  <span className="sr-only">
+                    {hour.condition}
+                    {hasPrecipitation &&
+                      `, ${hour.pop}% chance of precipitation`}
+                  </span>
+                )}
                 {iconPosition === 'bottom' && icon}
                 {hour?.aqi != null && hour.aqi > 50 && (
                   <span className={styles.airQuality}>
@@ -250,13 +280,32 @@ export function TemperatureCurveChart({
               colors={colors}
               colorMode={appearance.trendColorMode}
               strokeWidth={appearance.trendStrokeWidth}
+              badgeRadius={appearance.rainBadgeSize / 2}
               points={points}
-              markerIndices={
-                iconPosition === 'marker' && appearance.iconCircles
-                  ? columns.flatMap(({ showIcon }, i) => (showIcon ? [i] : []))
-                  : []
-              }
-              markerRadius={appearance.conditionIconSize}
+              conditionIcons={hours.map(({ icon }) => icon)}
+              markers={columns.flatMap<TrendMarker>(
+                ({ showIcon, hasPrecipitation }, index) => {
+                  if (!showIcon && hasPrecipitation)
+                    return [
+                      {
+                        index,
+                        radius: appearance.rainMarkerSize / 2,
+                        kind: 'pop',
+                      },
+                    ]
+                  if (showIcon && lineMountedIcons)
+                    return [
+                      {
+                        index,
+                        radius: appearance.conditionIconSize,
+                        kind: hasPrecipitation
+                          ? 'badged-condition'
+                          : 'condition',
+                      },
+                    ]
+                  return []
+                },
+              )}
               smoothing={smoothing}
               lineThickness={lineThickness}
               markerJoinRounding={markerJoinRounding}

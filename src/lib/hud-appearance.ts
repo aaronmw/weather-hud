@@ -8,6 +8,8 @@ export interface HudAppearance {
   hourCircles: boolean
   tempCircles: boolean
   conditionIconSize: number
+  rainMarkerSize: number
+  rainBadgeSize: number
   iconWeight: 'thin' | 'light' | 'regular' | 'solid'
   sharpIcons: boolean
   trendColorMode: 'solid' | 'temperature'
@@ -19,6 +21,7 @@ export const hudSizeRange = { min: 1, max: 512 } as const
 export const maxMarkerJoinRounding = 150
 export const maxTrendStrokeWidth = 100
 export const maxSeamBlend = 200
+const defaultConditionIconSize = 110
 
 export const defaultAppearance: HudAppearance = {
   sizeUnit: 'px',
@@ -29,7 +32,9 @@ export const defaultAppearance: HudAppearance = {
   iconCircles: true,
   hourCircles: true,
   tempCircles: false,
-  conditionIconSize: 120,
+  conditionIconSize: defaultConditionIconSize,
+  rainMarkerSize: 2 * defaultConditionIconSize,
+  rainBadgeSize: 88,
   iconWeight: 'solid',
   sharpIcons: true,
   trendColorMode: 'solid',

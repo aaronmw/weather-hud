@@ -1,7 +1,6 @@
 import { forecastConditionChoices } from '@/lib/ec-weather'
 import { slotCount, visibleSlots } from '@/lib/forecast-preview'
 import type { DevPanelProps } from './DevPanel'
-import styles from './DevPanel.module.css'
 
 type GetModel = () => DevPanelProps
 
@@ -39,7 +38,7 @@ function fieldRow(host: HTMLElement, label: string, control: HTMLElement) {
 
 function mountHours(host: HTMLElement, signal: AbortSignal, get: GetModel) {
   const group = host.ownerDocument.createElement('div')
-  group.className = styles.hours
+  group.className = 'forecast-hours'
   group.setAttribute('role', 'group')
   group.setAttribute('aria-label', 'Forecast hours')
   host.append(group)
@@ -112,32 +111,62 @@ function mountCondition(host: HTMLElement, signal: AbortSignal, get: GetModel) {
   return { refresh }
 }
 
+const numberFields = {
+  temperature: {
+    label: 'Temperature °C',
+    range: null,
+    step: 1,
+    read: (model, i) => model.slots[i]!.temp,
+  },
+  pop: {
+    label: 'POP %',
+    range: [0, 100],
+    step: 1,
+    read: (model, i) => model.slots[i]!.pop,
+  },
+  aqi: {
+    label: 'AQI offset',
+    range: [-500, 500],
+    step: 10,
+    read: (model, i) => model.aqiOffsets[i],
+  },
+} satisfies Record<
+  string,
+  {
+    label: string
+    range: [number, number] | null
+    step: number
+    read: (model: DevPanelProps, index: number) => number | null
+  }
+>
+
 function mountNumber(
   host: HTMLElement,
   signal: AbortSignal,
   get: GetModel,
-  aqi: boolean,
+  kind: keyof typeof numberFields,
 ) {
+  const { label, range, step, read } = numberFields[kind]
   const input = host.ownerDocument.createElement('input')
   input.type = 'number'
-  input.step = aqi ? '10' : '1'
-  input.id = aqi ? 'weather-preview-aqi' : 'weather-preview-temperature'
-  const row = fieldRow(host, aqi ? 'AQI offset' : 'Temperature °C', input)
+  input.step = String(step)
+  input.id = `weather-preview-${kind}`
+  const row = fieldRow(host, label, input)
   const controls = host.ownerDocument.createElement('div')
-  controls.className = styles.adjust
+  controls.className = 'forecast-adjust'
   row.append(controls)
   const nudges: HTMLButtonElement[] = []
   let slider: HTMLInputElement | undefined
-  if (aqi) {
+  if (range) {
     slider = host.ownerDocument.createElement('input')
     slider.type = 'range'
-    slider.min = input.min = '-500'
-    slider.max = input.max = '500'
+    slider.min = input.min = String(range[0])
+    slider.max = input.max = String(range[1])
     slider.step = input.step
-    slider.setAttribute('aria-label', 'AQI offset')
+    slider.setAttribute('aria-label', label)
     slider.addEventListener(
       'input',
-      () => get().onEditForecast({ kind: 'aqi', value: slider!.valueAsNumber }),
+      () => get().onEditForecast({ kind, value: slider!.valueAsNumber }),
       { signal },
     )
     controls.append(slider)
@@ -164,7 +193,7 @@ function mountNumber(
     () => {
       if (Number.isSafeInteger(input.valueAsNumber) && input.validity.valid)
         get().onEditForecast({
-          kind: aqi ? 'aqi' : 'temperature',
+          kind,
           value: input.valueAsNumber,
         })
     },
@@ -172,10 +201,8 @@ function mountNumber(
   )
   function refresh(except?: HTMLElement) {
     const model = get()
-    const indices = selected(model, aqi)
-    const values = new Set(
-      indices.map((i) => (aqi ? model.aqiOffsets[i] : model.slots[i]!.temp)),
-    )
+    const indices = selected(model, kind !== 'temperature')
+    const values = new Set(indices.map((i) => read(model, i)))
     const value = values.size === 1 ? [...values][0] : undefined
     input.disabled = !indices.length
     input.placeholder = values.size > 1 ? 'Mixed' : '—'
@@ -214,7 +241,10 @@ export function forecastPreviewFields(model: GetModel) {
     custom('hour', 'Forecast hours', mountHours),
     custom('forecast-condition', 'Condition', mountCondition),
     custom('temperature', 'Temperature', (host, signal, get) =>
-      mountNumber(host, signal, get, false),
+      mountNumber(host, signal, get, 'temperature'),
+    ),
+    custom('forecast-pop', 'POP %', (host, signal, get) =>
+      mountNumber(host, signal, get, 'pop'),
     ),
     {
       kind: 'action',
@@ -231,7 +261,7 @@ export function forecastPreviewFields(model: GetModel) {
       disabled: () => !model().canRandomize,
     },
     custom('aqi-offset', 'AQI offset', (host, signal, get) =>
-      mountNumber(host, signal, get, true),
+      mountNumber(host, signal, get, 'aqi'),
     ),
   ]
 }

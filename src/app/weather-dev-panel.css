@@ -1,0 +1,48 @@
+/* Keep the popover bounds and its scroll owner in the layout stylesheet
+   so they apply even while Fast Refresh replaces the panel module. */
+#weather-dev-panel {
+  --panel-bottom: 3.5rem;
+  --panel-max-height: min(82vh, calc(100vh - var(--panel-bottom) - 0.5rem));
+  bottom: var(--panel-bottom);
+  max-height: var(--panel-max-height);
+}
+
+@supports (height: 100dvh) {
+  #weather-dev-panel {
+    --panel-max-height: min(82dvh, calc(100dvh - var(--panel-bottom) - 0.5rem));
+  }
+}
+
+#weather-dev-panel > .dp-panel {
+  max-height: calc(var(--panel-max-height) - 2px);
+}
+
+#weather-dev-panel .forecast-hours {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+}
+
+#weather-dev-panel .forecast-hours button {
+  padding-inline: 0;
+}
+
+#weather-dev-panel .forecast-hours button[aria-pressed='true'] {
+  background: var(--dp-accent, #a5c3db);
+  color: var(--dp-bg, #191b1e);
+}
+
+#weather-dev-panel .forecast-adjust {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+
+#weather-dev-panel .forecast-adjust input {
+  min-width: 0;
+  flex: 1;
+}
+
+#weather-dev-panel .forecast-adjust button {
+  white-space: nowrap;
+}

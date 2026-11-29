@@ -7,6 +7,8 @@ import './globals.css'
 if (process.env.HUD_DEV_PANEL_AVAILABLE === '1') {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- This optional CSS must load synchronously with the layout.
   require('@aaronmw/dev-panel/style.css')
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- Load host sizing with the shared panel styles.
+  require('./weather-dev-panel.css')
 }
 
 const lexend = Lexend({

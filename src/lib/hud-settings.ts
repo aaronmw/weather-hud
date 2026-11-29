@@ -23,6 +23,7 @@ const defaults = {
   colors: {} as Partial<HudColors>,
   selectedHours: [0],
   temperatureOverrides: Array<number | null>(slotCount).fill(null),
+  popOverrides: Array<number | null>(hours).fill(null),
   temperatureOffsets: Array<number>(hours).fill(0),
   aqiOffsets: Array<number>(hours).fill(0),
   conditionCodeOverrides: Array<string | null>(hours).fill(null),
@@ -107,6 +108,18 @@ function restore(saved: Record<string, unknown>): Settings {
           saved.iconPosition !== 'bottom' && saved.iconPosition !== 'opposite',
         )
   const { min, max } = hudSizeRange
+  const conditionIconSize = numberIn(
+    sizes.conditionIconSize,
+    min,
+    max,
+    d.conditionIconSize,
+  )
+  // Earlier saves included both raindrop sizes even when they were never edited.
+  const oldDefaults = saved.version === undefined
+  const markerSize =
+    oldDefaults && a.rainMarkerSize === 64 ? undefined : a.rainMarkerSize
+  const badgeSize =
+    oldDefaults && a.rainBadgeSize === 44 ? undefined : a.rainBadgeSize
   const codes = saved.conditionCodeOverrides
   const markers = {
     hourCircles:
@@ -135,12 +148,14 @@ function restore(saved: Record<string, unknown>): Settings {
       ),
       tempSize: numberIn(sizes.tempSize, min, max, d.tempSize),
       ...markers,
-      conditionIconSize: numberIn(
-        sizes.conditionIconSize,
+      rainMarkerSize: numberIn(
+        markerSize,
         min,
         max,
-        d.conditionIconSize,
+        Math.min(max, 2 * conditionIconSize),
       ),
+      rainBadgeSize: numberIn(badgeSize, min, max, d.rainBadgeSize),
+      conditionIconSize,
       iconWeight: choice(
         a.iconWeight,
         ['thin', 'light', 'regular', 'solid'],
@@ -178,6 +193,14 @@ function restore(saved: Record<string, unknown>): Settings {
       return Number.isSafeInteger(value) ? value : null
     }),
     temperatureOffsets: offsets(saved.temperatureOffsets, 100),
+    popOverrides: defaults.popOverrides.map((_, i) => {
+      const value = Array.isArray(saved.popOverrides)
+        ? saved.popOverrides[i]
+        : null
+      return Number.isInteger(value) && value >= 0 && value <= 100
+        ? value
+        : null
+    }),
     aqiOffsets: offsets(saved.aqiOffsets, 500),
     conditionCodeOverrides: defaults.conditionCodeOverrides.map((_, i) => {
       const code = Array.isArray(codes) ? codes[i] : null
@@ -221,7 +244,7 @@ let current = defaults
 let lastRead: string | null = null
 
 function saveCurrent() {
-  const raw = JSON.stringify(current)
+  const raw = JSON.stringify({ version: 2, ...current })
   window.localStorage.setItem(storageKey, raw)
   lastRead = raw
 }
@@ -259,6 +282,7 @@ export const hudSettingsCopy = {
     return snapshot(current)
   },
   indexedArrays: [
+    'popOverrides',
     'temperatureOverrides',
     'temperatureOffsets',
     'conditionCodeOverrides',

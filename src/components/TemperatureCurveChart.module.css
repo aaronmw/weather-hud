@@ -124,6 +124,7 @@
 .icon,
 .airQuality,
 .temperature {
+  --clearance: max(var(--label-clearance), var(--rain-clearance, 0px));
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -184,7 +185,7 @@
   --backing: var(--hud-temp-background);
   --circle-size: var(--temp-box);
   top: 50%;
-  transform: translate(-50%, calc(-100% - 0.4em - var(--label-clearance)));
+  transform: translate(-50%, calc(-100% - 0.4em - var(--clearance)));
   font-size: var(--temp-size);
   font-weight: 600;
   white-space: nowrap;
@@ -192,7 +193,7 @@
 }
 
 .chart[data-position='below'] .temperature {
-  transform: translate(-50%, calc(0.4em + var(--label-clearance)));
+  transform: translate(-50%, calc(0.4em + var(--clearance)));
 }
 
 .line {
@@ -210,11 +211,60 @@
   font-size: var(--icon-size);
 }
 
-.iconGlyph {
+.iconGlyph,
+.markerGlyph {
   display: flex;
   height: 1em;
   align-items: center;
   justify-content: center;
+}
+
+.markerGlyph {
+  height: 100%;
+  color: var(--hud-icon-foreground-ink);
+  font-size: var(--marker-radius);
+  line-height: 1;
+}
+
+.raindrop {
+  color: var(--hud-pop-foreground);
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--drop-size);
+  height: var(--drop-size);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  font-size: calc(var(--drop-size) * 0.56);
+  line-height: 1;
+  text-shadow: none;
+}
+
+.rainMarker {
+  --drop-size: var(--rain-marker-size);
+  left: 50%;
+}
+
+.rainBadge {
+  --drop-size: var(--rain-badge-size);
+  /* Centre the badge on the lower-right perimeter of the condition disc. */
+  left: 85.36%;
+  top: 85.36%;
+  background: var(--hud-pop-background);
+}
+
+.chart[data-icons='marker'][data-icon-circles] .rainBadge {
+  background: transparent;
+}
+
+.column[data-raindrop='marker'] {
+  --rain-clearance: calc(var(--rain-marker-size) / 2 + var(--trend-stroke));
+}
+
+.chart[data-icons='marker'][data-position='below']
+  .column[data-raindrop='badge'] {
+  --rain-clearance: calc(0.3536 * var(--icon-box) + var(--rain-badge-size) / 2);
 }
 
 /* Leave room between an endpoint icon and the hour or air-quality row. */

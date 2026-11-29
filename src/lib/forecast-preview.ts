@@ -1,5 +1,9 @@
 import { NUM_FORECASTED_HOURS } from './config'
-import { describeIconCode, type WeatherData } from './ec-weather'
+import {
+  currentHourPop,
+  describeIconCode,
+  type WeatherData,
+} from './ec-weather'
 
 export const visibleSlots = NUM_FORECASTED_HOURS + 1
 export const slotCount = visibleSlots + 1
@@ -7,6 +11,7 @@ export const slotCount = visibleSlots + 1
 export interface ForecastSettings {
   selectedHours: number[]
   temperatureOverrides: (number | null)[]
+  popOverrides: (number | null)[]
   temperatureOffsets: number[]
   conditionCodeOverrides: (string | null)[]
   aqiOffsets: number[]
@@ -14,6 +19,7 @@ export interface ForecastSettings {
 
 export interface ForecastSlot {
   temp: number
+  pop: number | null
   condition: string | null
   iconCode: string | null
 }
@@ -21,12 +27,14 @@ export interface ForecastSlot {
 export function forecastSlots(
   data: WeatherData | null,
   settings: ForecastSettings,
+  currentTime = Date.now(),
 ) {
   const slots = Array<ForecastSlot | null>(slotCount).fill(null)
   if (!data) return slots
   const live = [
     {
       temp: data.currentTemp,
+      pop: currentHourPop(data, currentTime),
       iconCode: data.iconCode,
       condition: data.condition,
     },
@@ -36,6 +44,7 @@ export function forecastSlots(
     const override = settings.conditionCodeOverrides[i]
     const iconCode = override ?? hour.iconCode
     slots[i] = {
+      pop: settings.popOverrides[i] ?? hour.pop ?? null,
       temp:
         settings.temperatureOverrides[i] ??
         hour.temp + (settings.temperatureOffsets[i] ?? 0),
@@ -47,6 +56,7 @@ export function forecastSlots(
   }
   if (data.trendLookaheadTemp != null && live.length === visibleSlots) {
     slots[visibleSlots] = {
+      pop: null,
       temp:
         settings.temperatureOverrides[visibleSlots] ?? data.trendLookaheadTemp,
       condition: null,
@@ -57,7 +67,7 @@ export function forecastSlots(
 }
 
 export type ForecastEdit =
-  | { kind: 'temperature' | 'nudge' | 'aqi'; value: number }
+  | { kind: 'temperature' | 'nudge' | 'aqi' | 'pop'; value: number }
   | { kind: 'condition'; code: string }
   | { kind: 'reset' }
 
@@ -67,28 +77,35 @@ export function editForecast(
   edit: ForecastEdit,
 ): Partial<ForecastSettings> {
   const slots = forecastSlots(data, settings)
-  const selected = settings.selectedHours.filter((i) => slots[i] != null)
-  const visible = selected.filter((i) => i < visibleSlots)
+  const selected = new Set(
+    settings.selectedHours.filter((i) => slots[i] != null),
+  )
   if (edit.kind === 'aqi')
     return {
       aqiOffsets: settings.aqiOffsets.map((v, i) =>
-        visible.includes(i) ? edit.value : v,
+        selected.has(i) ? edit.value : v,
       ),
     }
   const patch: Partial<ForecastSettings> = {}
+  if (edit.kind === 'pop' || edit.kind === 'reset') {
+    patch.popOverrides = settings.popOverrides.map((v, i) =>
+      selected.has(i) ? (edit.kind === 'reset' ? null : edit.value) : v,
+    )
+    if (edit.kind === 'pop') return patch
+  }
   if (edit.kind === 'condition' || edit.kind === 'reset') {
     patch.conditionCodeOverrides = settings.conditionCodeOverrides.map(
       (v, i) =>
-        visible.includes(i) ? (edit.kind === 'reset' ? null : edit.code) : v,
+        selected.has(i) ? (edit.kind === 'reset' ? null : edit.code) : v,
     )
   }
   if (edit.kind !== 'condition') {
     patch.temperatureOffsets = settings.temperatureOffsets.map((v, i) =>
-      selected.includes(i) ? 0 : v,
+      selected.has(i) ? 0 : v,
     )
     patch.temperatureOverrides = settings.temperatureOverrides.map((v, i) => {
       const slot = slots[i]
-      if (!slot || !selected.includes(i)) return v
+      if (!slot || !selected.has(i)) return v
       if (edit.kind === 'reset') return null
       return edit.kind === 'nudge' ? slot.temp + edit.value : edit.value
     })

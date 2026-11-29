@@ -104,27 +104,31 @@ function filletOnSide(
   return path
 }
 
+export interface TrendMarker {
+  index: number
+  radius: number
+  kind: 'condition' | 'badged-condition' | 'pop'
+}
+
+// At 100%, the construction circle is two-thirds the radius of the marker.
+export function markerFilletRadius(markerRadius: number, rounding: number) {
+  return (markerRadius * rounding) / 150
+}
+
 export function markerFillets(
   segments: TrendSegment[],
-  markerIndices: number[],
-  markerRadius: number,
+  markers: TrendMarker[],
   lineThickness: number,
   rounding: number,
 ) {
   const halfStroke = lineThickness / 2
-  if (
-    !segments.length ||
-    !rounding ||
-    !halfStroke ||
-    markerRadius <= halfStroke
-  )
-    return ''
-  // At 100%, the construction circle is two-thirds the radius of the marker.
-  const radius = (markerRadius * rounding) / 150
+  if (!segments.length || !rounding || !halfStroke) return ''
   const paths: string[] = []
-  for (const [i, index] of markerIndices.entries()) {
+  for (const [i, { index, radius: markerRadius }] of markers.entries()) {
+    if (markerRadius <= halfStroke) continue
+    const radius = markerFilletRadius(markerRadius, rounding)
     for (const direction of [-1, 1]) {
-      const neighbor = markerIndices[i + direction]
+      const neighbor = markers[i + direction]?.index
       const branch =
         direction === 1
           ? segments.slice(index)

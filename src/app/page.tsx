@@ -9,7 +9,12 @@ import {
   NUM_FORECASTED_HOURS,
   REFRESH_INTERVAL_MS,
 } from '@/lib/config'
-import { describeIconCode, type WeatherData } from '@/lib/ec-weather'
+import {
+  currentHourPop,
+  describeIconCode,
+  utcHourStart,
+  type WeatherData,
+} from '@/lib/ec-weather'
 import { defaultAppearance } from '@/lib/hud-appearance'
 import {
   colorAlpha,
@@ -60,7 +65,6 @@ function formatConsoleHour(utc: Date | string): string {
 }
 
 function logFetchedWeatherData(d: WeatherData): void {
-  const nowPop = d.hourlyForecast[0]?.pop ?? d.sevenDayForecast[0]?.pop ?? null
   const rows = [
     {
       hour: 'Now',
@@ -68,7 +72,7 @@ function logFetchedWeatherData(d: WeatherData): void {
       iconCode: d.iconCode,
       usAqi: d.currentUsAqi,
       tempC: d.currentTemp,
-      popPct: nowPop,
+      popPct: currentHourPop(d, Date.now()),
       windKmh: Math.max(d.windSpeed, d.windGust),
       windSpeedKmh: d.windSpeed,
       windGustKmh: d.windGust,
@@ -151,7 +155,11 @@ export default function Home() {
   }, [])
 
   const settings = useHudSettings()
-  const slots = useMemo(() => forecastSlots(data, settings), [data, settings])
+  const currentHour = utcHourStart(now)
+  const slots = useMemo(
+    () => forecastSlots(data, settings, currentHour),
+    [data, settings, currentHour],
+  )
   const {
     selectedHours,
     aqiOffsets,
@@ -211,6 +219,7 @@ export default function Home() {
       }
       slots={slots}
       temperatureOverrides={settings.temperatureOverrides}
+      popOverrides={settings.popOverrides}
       temperatureOffsets={settings.temperatureOffsets}
       conditionCodeOverrides={settings.conditionCodeOverrides}
       selectedHours={selectedHours}

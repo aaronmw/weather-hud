@@ -22,6 +22,8 @@ export const hudColorTokens = {
   'hour-background': ['Hour background', '#000000'],
   'icon-foreground': ['Icon foreground', '#000000'],
   'icon-background': ['Icon background', '#ffffff'],
+  'pop-foreground': ['POP foreground', '#ffffff'],
+  'pop-background': ['POP background', '#2268c3'],
   'temp-foreground': ['Temperature foreground', '#ffffff'],
   'temp-background': ['Temperature background', '#000000'],
   trend: ['Trend line', '#ffffff'],
@@ -97,6 +99,18 @@ export function restoreHudColors(
   for (const key of hudColorKeys) {
     const color = validColor(saved[key])
     if (color) overrides[key] = color
+  }
+  // Prefer a customized colour from either old swatch. The marker wins a tie.
+  for (const role of ['foreground', 'background'] as const) {
+    const key = `pop-${role}` as const
+    if (overrides[key]) continue
+    const marker = validColor(saved[`rain-marker-${role}`])
+    const badge = validColor(saved[`rain-badge-${role}`])
+    const oldDefault = role === 'foreground' ? '#ffffffff' : '#155a91ff'
+    const previous = [marker, badge].find(
+      (color) => color && color.padEnd(9, 'f') !== oldDefault,
+    )
+    if (previous) overrides[key] = previous
   }
   // Older snapshots stored the full shared palette, including its defaults.
   if (

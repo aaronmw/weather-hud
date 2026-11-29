@@ -6,8 +6,6 @@ import type { HudAppearance } from '@/lib/hud-appearance'
 import type { HudColorKey, HudColors } from '@/lib/hud-colors'
 import type { IconPosition, LabelPosition } from './TemperatureCurveChart'
 import { googleFontStylesheet } from './google-font-picker'
-import styles from './DevPanel.module.css'
-import { twJoin } from 'tailwind-merge'
 import { mountWeatherPanel } from './mount-weather-panel'
 
 import type {
@@ -118,10 +116,7 @@ export function DevPanel(props: DevPanelProps) {
         role="dialog"
         aria-label="Weather settings"
         ref={host}
-        className={twJoin(
-          styles.popover,
-          'fixed inset-auto right-2 bottom-14 m-0 w-[min(360px,95vw)] overflow-hidden rounded border border-white/20 bg-[#191b1e] text-white shadow-lg',
-        )}
+        className="fixed inset-auto right-2 m-0 w-[min(360px,95vw)] overflow-hidden rounded border border-white/20 bg-[#191b1e] text-white shadow-lg"
       />
     </>
   )

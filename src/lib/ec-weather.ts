@@ -9,6 +9,7 @@ export interface WeatherData {
   condition: string
   iconCode: string
   currentUsAqi: number | null
+  currentHourForecast?: Pick<HourlyForecast, 'utc' | 'pop'>
   currentTemp: number
   todayHigh: number
   todayLow: number
@@ -43,6 +44,25 @@ export interface HourlyForecast {
   pop: number | null
   iconCode: string
   usAqi: number | null
+}
+
+const hourMs = 3_600_000
+
+export function utcHourStart(timeMs: number) {
+  return timeMs - (timeMs % hourMs)
+}
+
+export function currentHourPop(
+  data: WeatherData,
+  timeMs: number,
+): number | null {
+  const hour = utcHourStart(timeMs)
+  // On an hour change a previously future forecast can now apply to “Now”.
+  return (
+    [data.currentHourForecast, ...data.hourlyForecast].find(
+      (row) => row && utcHourStart(new Date(row.utc).getTime()) === hour,
+    )?.pop ?? null
+  )
 }
 
 function num(s: string | undefined): number | null {
@@ -358,6 +378,7 @@ export async function fetchWeather(
       ? [hourlyList]
       : []
   const parsedHourlies: HourlyForecast[] = []
+  let currentHourForecast: WeatherData['currentHourForecast']
   for (const h of hourlies) {
     const ho = h as Record<string, unknown>
     const dtUtc = (ho['@_dateTimeUTC'] ?? ho['dateTimeUTC']) as
@@ -369,6 +390,10 @@ export async function fetchWeather(
     const hr = parseInt(dtUtc.slice(8, 10), 10)
     const min = parseInt(dtUtc.slice(10, 12), 10) || 0
     const utcDate = new Date(Date.UTC(y, m, d, hr, min))
+    const pop = num(extractText(ho?.lop))
+    if (utcHourStart(utcDate.getTime()) === utcHourStart(now)) {
+      currentHourForecast = { utc: utcDate, pop }
+    }
     const temp = roundTemp(num(extractText(ho?.temperature)))
     if (temp == null) continue
     const windObj = ho?.wind as Record<string, unknown> | undefined
@@ -379,7 +404,6 @@ export async function fetchWeather(
     const bearing = num(extractText(windObj?.bearing))
     const dir =
       bearing != null && bearing >= 0 && bearing <= 360 ? bearing : null
-    const pop = num(extractText(ho?.lop))
     const condition = usableCondition(extractText(ho?.condition))
     const icon = extractText(ho?.iconCode)
     const iconCode = icon ? String(icon).padStart(2, '0') : '00'
@@ -454,6 +478,7 @@ export async function fetchWeather(
     condition: resolvedCondition,
     iconCode: resolvedIconCode,
     currentUsAqi: null,
+    currentHourForecast,
     currentTemp,
     todayHigh,
     todayLow,
