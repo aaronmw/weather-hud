@@ -1,8 +1,8 @@
 export interface HudAppearance {
   sizeUnit: 'px'
   baseFont: string
-  hourSize: number
-  numberSizeIncrease: number
+  colonBlinkRate: number
+  timeSize: number
   tempSize: number
   iconCircles: boolean
   hourCircles: boolean
@@ -29,6 +29,8 @@ export function conditionIconVariant({
 export const loadingIntervalRange = { min: 100, max: 5000 } as const
 export const loadingCrossfadeRange = { min: 0, max: 5000 } as const
 export const hudSizeRange = { min: 1, max: 512 } as const
+export const colonBlinkRateRange = { min: 0, max: 2 } as const
+export const timeSizeRange = { min: 1, max: 1024 } as const
 export const maxMarkerJoinRounding = 150
 export const maxTrendStrokeWidth = 100
 export const maxSeamBlend = 200
@@ -37,8 +39,8 @@ const defaultConditionIconSize = 110
 export const defaultAppearance: HudAppearance = {
   sizeUnit: 'px',
   baseFont: 'Lexend',
-  hourSize: 32,
-  numberSizeIncrease: 1.6,
+  timeSize: 51.2,
+  colonBlinkRate: 0.5,
   tempSize: 160,
   iconCircles: true,
   hourCircles: true,

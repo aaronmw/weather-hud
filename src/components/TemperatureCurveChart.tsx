@@ -44,7 +44,8 @@ interface ChartProps {
 const hourFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: CANMORE_TZ,
   hour: 'numeric',
-  hour12: true,
+  minute: '2-digit',
+  hourCycle: 'h12',
 })
 
 export function TemperatureCurveChart({
@@ -97,13 +98,13 @@ export function TemperatureCurveChart({
           hour.usAqi === null && offset === 0
             ? null
             : Math.max(0, Math.min(500, (hour.usAqi ?? 50) + offset))
+        const time = hourFormat.formatToParts(date)
         return {
-          time:
+          hourLabel: time.find((part) => part.type === 'hour')?.value,
+          minutes:
             i === 0
-              ? 'Now'
-              : hourFormat
-                  .formatToParts(date)
-                  .find((part) => part.type === 'hour')?.value,
+              ? time.find((part) => part.type === 'minute')?.value
+              : undefined,
           temp: slot.temp,
           pop: slot.pop,
           iconCode,
@@ -141,8 +142,11 @@ export function TemperatureCurveChart({
           '--trend-width': `${lineThickness}px`,
           '--trend-stroke': `${appearance.trendStrokeWidth}px`,
           '--seam-blend-scale': appearance.seamBlend / 100,
-          '--hour-size': `${appearance.hourSize}px`,
-          '--hour-number-scale': appearance.numberSizeIncrease,
+          '--clock-blink-cycle':
+            appearance.colonBlinkRate > 0
+              ? `${1 / appearance.colonBlinkRate}s`
+              : undefined,
+          '--time-size': `${appearance.timeSize}px`,
           '--temp-size': `${appearance.tempSize}px`,
           '--icon-size': `${appearance.conditionIconSize}px`,
           '--rain-marker-size': `${appearance.rainMarkerSize}px`,
@@ -208,11 +212,24 @@ export function TemperatureCurveChart({
                 <ChartLabel
                   className={styles.hour}
                   circle={appearance.hourCircles}
+                  data-current={i === 0 || undefined}
                   data-daylight={hour.isDaylight || undefined}
                 >
-                  <span className={i === 0 ? undefined : styles.hourNumber}>
-                    {hour.time}
-                  </span>
+                  {hour.hourLabel}
+                  {hour.minutes && (
+                    <>
+                      <span
+                        className={styles.clockColon}
+                        data-blink={
+                          (animated && appearance.colonBlinkRate > 0) ||
+                          undefined
+                        }
+                      >
+                        :
+                      </span>
+                      {hour.minutes}
+                    </>
+                  )}
                 </ChartLabel>
                 <div className={styles.plot}>
                   <ChartLabel

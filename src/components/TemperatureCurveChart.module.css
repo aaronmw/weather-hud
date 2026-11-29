@@ -2,8 +2,7 @@
   position: relative;
   isolation: isolate;
   --half-stroke: calc(var(--trend-width) / 2 + var(--trend-stroke));
-  --hour-number-size: calc(var(--hour-size) * var(--hour-number-scale));
-  --hour-box: var(--hour-number-size);
+  --hour-box: var(--time-size);
   --temp-box: var(--temp-size);
   --hour-growth: max(0px, var(--hour-box) - 3.6vh);
   /* The temperature box plus its 0.4em gap from the line. */
@@ -86,7 +85,8 @@
 }
 
 .chart[data-hour-circles] {
-  --hour-box: calc(2.5 * var(--hour-size));
+  /* Keep the 80px marker diameter at the default 51.2px time size. */
+  --hour-box: calc(1.5625 * var(--time-size));
 }
 
 .chart[data-icon-circles] {
@@ -137,7 +137,7 @@
   --backing: var(--hud-hour-background);
   --circle-size: var(--hour-box);
   top: 2.2%;
-  font-size: var(--hour-size);
+  font-size: var(--time-size);
 }
 
 .hour.circle,
@@ -148,15 +148,38 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 
+.hour.circle[data-current] {
+  width: max-content;
+  min-width: calc(1.25 * var(--circle-size));
+  padding-inline: 0.4em;
+  aspect-ratio: auto;
+  border-radius: 9999px;
+}
+
+.clockColon {
+  margin-inline: 0.08em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clockColon[data-blink] {
+    animation: blink-colon var(--clock-blink-cycle) step-end infinite;
+  }
+}
+
+@keyframes blink-colon {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
 .hour.circle[data-daylight] {
   --ink: var(--hud-hour-background);
   --ink-alpha: 1;
   --backing: var(--hud-hour-foreground);
-}
-
-.hourNumber {
-  display: block;
-  font-size: var(--hour-number-size);
 }
 
 .plot {

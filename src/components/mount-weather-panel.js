@@ -3,6 +3,8 @@ import { hudSettingsCopy } from '@/lib/hud-settings'
 import { forecastPreviewFields } from './forecast-preview-fields'
 import {
   hudSizeRange,
+  timeSizeRange,
+  colonBlinkRateRange,
   loadingIntervalRange,
   loadingCrossfadeRange,
   maxMarkerJoinRounding,
@@ -84,19 +86,14 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
               },
             ),
         },
-        appearanceNumber('hourSize', 'Hour size'),
-        {
-          kind: 'number',
-          id: 'number-size-increase',
-          label: 'Number size increase',
-          min: 1,
-          max: 2,
-          step: 0.01,
-          unit: '×',
-          get: () => model().numberSizeIncrease,
-          set: (numberSizeIncrease) =>
-            model().onAppearanceChange({ numberSizeIncrease }),
-        },
+        appearanceNumber('timeSize', 'Time size', timeSizeRange, 'px', 0.1),
+        appearanceNumber(
+          'colonBlinkRate',
+          'Colon blink rate',
+          colonBlinkRateRange,
+          'Hz',
+          0.1,
+        ),
         appearanceNumber('tempSize', 'Temp size'),
         appearanceNumber('conditionIconSize', 'Condition icon size'),
         {

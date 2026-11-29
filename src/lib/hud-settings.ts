@@ -12,6 +12,8 @@ import {
 import {
   defaultAppearance,
   hudSizeRange,
+  timeSizeRange,
+  colonBlinkRateRange,
   loadingIntervalRange,
   loadingCrossfadeRange,
   maxMarkerJoinRounding,
@@ -83,7 +85,8 @@ function legacyPixelSizes(
     base: number,
   ) => {
     const percent = numberIn(appearance[key], 50, 150, NaN)
-    if (!Number.isFinite(percent)) return defaultAppearance[key]
+    if (!Number.isFinite(percent))
+      return key === 'hourSize' ? 32 : defaultAppearance[key]
     const size = Math.round((base * percent) / 100)
     return Math.min(hudSizeRange.max, Math.max(hudSizeRange.min, size))
   }
@@ -141,12 +144,18 @@ function restore(saved: Record<string, unknown>): Settings {
         typeof a.baseFont === 'string' && a.baseFont.trim()
           ? a.baseFont
           : d.baseFont,
-      hourSize: numberIn(sizes.hourSize, min, max, d.hourSize),
-      numberSizeIncrease: numberIn(
-        a.numberSizeIncrease,
-        1,
-        2,
-        d.numberSizeIncrease,
+      colonBlinkRate: numberIn(
+        a.colonBlinkRate,
+        colonBlinkRateRange.min,
+        colonBlinkRateRange.max,
+        d.colonBlinkRate,
+      ),
+      timeSize: numberIn(
+        a.timeSize,
+        timeSizeRange.min,
+        timeSizeRange.max,
+        numberIn(sizes.hourSize, min, max, 32) *
+          numberIn(a.numberSizeIncrease, 1, 2, 1.6),
       ),
       tempSize: numberIn(sizes.tempSize, min, max, d.tempSize),
       ...markers,
