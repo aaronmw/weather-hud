@@ -1,3 +1,8 @@
+.chart,
+.loading {
+  --icon-size: calc(var(--condition-marker-size) / 2);
+}
+
 .chart {
   position: relative;
   isolation: isolate;
@@ -90,7 +95,7 @@
 }
 
 .chart[data-icon-circles] {
-  --icon-box: calc(2 * var(--icon-size));
+  --icon-box: var(--condition-marker-size);
 }
 
 .chart[data-icons='bottom'][data-icon-circles] {
@@ -234,6 +239,10 @@
   font-size: var(--icon-size);
 }
 
+.iconGlyph {
+  transform: scale(var(--condition-icon-scale));
+}
+
 .iconGlyph,
 .markerGlyph {
   display: flex;
@@ -245,7 +254,7 @@
 .markerGlyph {
   height: 100%;
   color: var(--hud-icon-foreground-ink);
-  font-size: var(--marker-radius);
+  font-size: calc(var(--marker-radius) * var(--condition-icon-scale));
   line-height: 1;
 }
 
@@ -259,18 +268,20 @@
   height: var(--drop-size);
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  font-size: calc(var(--drop-size) * 0.56);
+  font-size: calc(var(--drop-size) * 0.56 * var(--drop-glyph-scale));
   line-height: 1;
   text-shadow: none;
 }
 
 .rainMarker {
   --drop-size: var(--rain-marker-size);
+  --drop-glyph-scale: var(--pop-marker-icon-scale);
   left: 50%;
 }
 
 .rainBadge {
   --drop-size: var(--rain-badge-size);
+  --drop-glyph-scale: var(--pop-badge-icon-scale);
   /* Place the centre on the 45° diagonal of the condition disc. */
   left: 85.36%;
   top: 85.36%;
@@ -376,7 +387,7 @@
 }
 
 .loading .icon {
-  --circle-size: calc(2 * var(--icon-size));
+  --circle-size: var(--condition-marker-size);
   position: relative;
   inset: auto;
   transform: none;

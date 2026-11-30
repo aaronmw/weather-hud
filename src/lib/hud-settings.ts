@@ -11,6 +11,8 @@ import {
 } from './hud-colors'
 import {
   defaultAppearance,
+  conditionMarkerSizeRange,
+  iconScaleRange,
   hudSizeRange,
   timeSizeRange,
   colonBlinkRateRange,
@@ -83,21 +85,26 @@ function legacyPixelSizes(
   const pixels = (
     key: 'hourSize' | 'tempSize' | 'conditionIconSize',
     base: number,
+    fallback: number,
   ) => {
     const percent = numberIn(appearance[key], 50, 150, NaN)
-    if (!Number.isFinite(percent))
-      return key === 'hourSize' ? 32 : defaultAppearance[key]
+    if (!Number.isFinite(percent)) return fallback
     const size = Math.round((base * percent) / 100)
     return Math.min(hudSizeRange.max, Math.max(hudSizeRange.min, size))
   }
   return {
-    hourSize: pixels('hourSize', Math.min(height * 0.036, column * 0.24)),
-    tempSize: pixels('tempSize', Math.min(height * 0.085, column * 0.37)),
+    hourSize: pixels('hourSize', Math.min(height * 0.036, column * 0.24), 32),
+    tempSize: pixels(
+      'tempSize',
+      Math.min(height * 0.085, column * 0.37),
+      defaultAppearance.tempSize,
+    ),
     conditionIconSize: pixels(
       'conditionIconSize',
       marker
         ? Math.min(height * 0.07, column * 0.32)
         : Math.min(height * 0.15, column * 0.5),
+      defaultAppearance.conditionMarkerSize / 2,
     ),
   }
 }
@@ -113,12 +120,14 @@ function restore(saved: Record<string, unknown>): Settings {
           saved.iconPosition !== 'bottom' && saved.iconPosition !== 'opposite',
         )
   const { min, max } = hudSizeRange
-  const conditionIconSize = numberIn(
-    sizes.conditionIconSize,
-    min,
-    max,
-    d.conditionIconSize,
+  const conditionMarkerSize = numberIn(
+    a.conditionMarkerSize,
+    conditionMarkerSizeRange.min,
+    conditionMarkerSizeRange.max,
+    2 * numberIn(sizes.conditionIconSize, min, max, d.conditionMarkerSize / 2),
   )
+  const iconScale = (value: unknown) =>
+    numberIn(value, iconScaleRange.min, iconScaleRange.max, 100)
   // Earlier saves included both raindrop sizes even when they were never edited.
   const oldDefaults = saved.version === undefined
   const markerSize =
@@ -159,14 +168,12 @@ function restore(saved: Record<string, unknown>): Settings {
       ),
       tempSize: numberIn(sizes.tempSize, min, max, d.tempSize),
       ...markers,
-      rainMarkerSize: numberIn(
-        markerSize,
-        min,
-        max,
-        Math.min(max, 2 * conditionIconSize),
-      ),
+      rainMarkerSize: numberIn(markerSize, min, max, d.rainMarkerSize),
       rainBadgeSize: numberIn(badgeSize, min, max, d.rainBadgeSize),
-      conditionIconSize,
+      conditionMarkerSize,
+      conditionIconScale: iconScale(a.conditionIconScale),
+      popMarkerIconScale: iconScale(a.popMarkerIconScale),
+      popBadgeIconScale: iconScale(a.popBadgeIconScale),
       iconWeight: choice(
         a.iconWeight,
         ['thin', 'light', 'regular', 'solid'],
@@ -179,6 +186,7 @@ function restore(saved: Record<string, unknown>): Settings {
         ['solid', 'temperature'],
         d.trendColorMode,
       ),
+      connectMarkerColors: a.connectMarkerColors === true,
       trendStrokeWidth: numberIn(
         a.trendStrokeWidth,
         0,
@@ -284,7 +292,13 @@ function readStorage() {
       if (!raw) return
       const saved = record(JSON.parse(raw))
       current = restore(saved)
-      if (saved.appearance && record(saved.appearance).sizeUnit !== 'px')
+      const appearance = record(saved.appearance)
+      if (
+        saved.appearance &&
+        (appearance.sizeUnit !== 'px' ||
+          (appearance.conditionMarkerSize === undefined &&
+            appearance.conditionIconSize !== undefined))
+      )
         saveCurrent()
     }
   } catch {

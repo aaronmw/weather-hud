@@ -1,4 +1,3 @@
-import type { TrendMarker } from './marker-fillets'
 import {
   colorAlpha,
   trendAnchorTemperature,
@@ -6,20 +5,44 @@ import {
 } from './hud-colors'
 import type { TemperaturePoint } from './temperature-trend'
 
+function byteHex(value: number) {
+  return Math.round(value).toString(16).padStart(2, '0')
+}
+
+export function mixColors(from: string, to: string, fraction: number) {
+  const a = from.padEnd(9, 'f')
+  const b = to.padEnd(9, 'f')
+  return (
+    '#' +
+    [1, 3, 5, 7]
+      .map((i) => {
+        const start = parseInt(a.slice(i, i + 2), 16)
+        const end = parseInt(b.slice(i, i + 2), 16)
+        return byteHex(start + (end - start) * fraction)
+      })
+      .join('')
+  )
+}
+
 export function temperatureColor(temperature: number, colors: HudColors) {
-  const neutral = colors['trend-zero'].slice(1).padEnd(8, 'f')
-  const extreme = colors[temperature < 0 ? 'trend-cold' : 'trend-hot']
-    .slice(1)
-    .padEnd(8, 'f')
-  const fraction = Math.min(1, Math.abs(temperature) / trendAnchorTemperature)
-  const channels = [0, 2, 4, 6].map((index) => {
-    const from = parseInt(neutral.slice(index, index + 2), 16)
-    const to = parseInt(extreme.slice(index, index + 2), 16)
-    return Math.round(from + (to - from) * fraction)
-      .toString(16)
-      .padStart(2, '0')
-  })
-  return '#' + channels.join('')
+  return mixColors(
+    colors['trend-zero'],
+    colors[temperature < 0 ? 'trend-cold' : 'trend-hot'],
+    Math.min(1, Math.abs(temperature) / trendAnchorTemperature),
+  )
+}
+
+// Resolve one source-over operation before painting the entire silhouette.
+// Its overlapping joins, discs and strokes must all share the resulting alpha.
+export function markerFace(tint: string, lineColor: string) {
+  const alpha = colorAlpha(tint)
+  if (alpha === 0) return lineColor
+  if (alpha === 1 || colorAlpha(lineColor) === 0) return tint
+  const combined = alpha + colorAlpha(lineColor) * (1 - alpha)
+  return (
+    mixColors(lineColor, tint, alpha / combined).slice(0, 7) +
+    byteHex(combined * 255)
+  )
 }
 
 // Map absolute Celsius to the same vertical scale as the curve, including
@@ -46,48 +69,4 @@ export function temperaturePaint(
 
 export function temperaturePalette(colors: HudColors) {
   return [colors['trend-cold'], colors['trend-zero'], colors['trend-hot']]
-}
-
-export function trendLayers(
-  colors: HudColors,
-  byTemperature: boolean,
-  requestedMarkers: TrendMarker[],
-  strokeWidth: number,
-) {
-  const markerAlpha = colorAlpha(colors['icon-background'])
-  const popAlpha = colorAlpha(colors['pop-background'])
-  const markers = requestedMarkers.filter(({ kind }) => {
-    if (kind === 'pop') return popAlpha > 0
-    return (
-      byTemperature ||
-      markerAlpha > 0 ||
-      (kind === 'badged-condition' && strokeWidth > 0 && popAlpha > 0)
-    )
-  })
-  const hasPop = markers.some(({ kind }) => kind === 'pop')
-  const useColorField = byTemperature || hasPop
-  const hasOutline = strokeWidth > 0 && markerAlpha > 0
-  const tintedOutline =
-    strokeWidth > 0 && markers.some(({ kind }) => kind === 'badged-condition')
-  const lineAlpha = colorAlpha(colors.trend)
-  // The colour field applies alpha once across the combined line and marker surface.
-  const opacity = useColorField ? 1 : Math.max(lineAlpha, markerAlpha)
-  const divisor = opacity || 1
-  return {
-    markers,
-    hasOutline,
-    tintedOutline,
-    useColorField,
-    opacity,
-    markerOpacity: markerAlpha / divisor,
-    lineOpacity: lineAlpha / divisor,
-    filletOpacity: Math.min(1, markerAlpha / (lineAlpha || 1)),
-    cutOutOutline:
-      tintedOutline ||
-      (hasOutline &&
-        (hasPop ||
-          (byTemperature
-            ? temperaturePalette(colors).some((color) => colorAlpha(color) < 1)
-            : Math.min(lineAlpha, markerAlpha) < opacity))),
-  }
 }

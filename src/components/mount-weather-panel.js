@@ -3,6 +3,8 @@ import { hudSettingsCopy } from '@/lib/hud-settings'
 import { forecastPreviewFields } from './forecast-preview-fields'
 import {
   hudSizeRange,
+  conditionMarkerSizeRange,
+  iconScaleRange,
   timeSizeRange,
   colonBlinkRateRange,
   loadingIntervalRange,
@@ -63,7 +65,19 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
       label: 'POP',
       fields: [
         appearanceNumber('rainMarkerSize', 'POP marker size'),
+        appearanceNumber(
+          'popMarkerIconScale',
+          'POP marker icon scale',
+          iconScaleRange,
+          '%',
+        ),
         appearanceNumber('rainBadgeSize', 'POP badge size'),
+        appearanceNumber(
+          'popBadgeIconScale',
+          'POP badge icon scale',
+          iconScaleRange,
+          '%',
+        ),
       ],
     },
     {
@@ -95,7 +109,17 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           0.1,
         ),
         appearanceNumber('tempSize', 'Temp size'),
-        appearanceNumber('conditionIconSize', 'Condition icon size'),
+        appearanceNumber(
+          'conditionMarkerSize',
+          'Condition marker size',
+          conditionMarkerSizeRange,
+        ),
+        appearanceNumber(
+          'conditionIconScale',
+          'Condition icon scale',
+          iconScaleRange,
+          '%',
+        ),
         {
           kind: 'choice',
           id: 'icon-weight',
@@ -196,6 +220,14 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           unit: 'px',
           get: () => model().lineThickness,
           set: (value) => model().onLineThicknessChange(value),
+        },
+        {
+          kind: 'toggle',
+          id: 'connect-marker-colors',
+          label: 'Connect marker colours',
+          get: () => model().connectMarkerColors,
+          set: (connectMarkerColors) =>
+            model().onAppearanceChange({ connectMarkerColors }),
         },
         {
           kind: 'number',

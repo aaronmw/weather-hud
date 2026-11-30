@@ -148,7 +148,10 @@ export function TemperatureCurveChart({
               : undefined,
           '--time-size': `${appearance.timeSize}px`,
           '--temp-size': `${appearance.tempSize}px`,
-          '--icon-size': `${appearance.conditionIconSize}px`,
+          '--condition-marker-size': `${appearance.conditionMarkerSize}px`,
+          '--condition-icon-scale': appearance.conditionIconScale / 100,
+          '--pop-marker-icon-scale': appearance.popMarkerIconScale / 100,
+          '--pop-badge-icon-scale': appearance.popBadgeIconScale / 100,
           '--rain-marker-size': `${appearance.rainMarkerSize}px`,
           '--rain-badge-size': `${appearance.rainBadgeSize}px`,
         } as CSSProperties
@@ -267,6 +270,7 @@ export function TemperatureCurveChart({
             <TemperatureTrendLine
               colors={colors}
               colorMode={appearance.trendColorMode}
+              connectMarkerColors={appearance.connectMarkerColors}
               strokeWidth={appearance.trendStrokeWidth}
               badgeRadius={appearance.rainBadgeSize / 2}
               points={points}
@@ -285,7 +289,7 @@ export function TemperatureCurveChart({
                     return [
                       {
                         index,
-                        radius: appearance.conditionIconSize,
+                        radius: appearance.conditionMarkerSize / 2,
                         badgeAbove,
                         kind: hasPrecipitation
                           ? 'badged-condition'

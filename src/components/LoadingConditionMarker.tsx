@@ -70,7 +70,8 @@ export function LoadingConditionMarker({
       role="status"
       style={
         {
-          '--icon-size': `${appearance.conditionIconSize}px`,
+          '--condition-marker-size': `${appearance.conditionMarkerSize}px`,
+          '--condition-icon-scale': appearance.conditionIconScale / 100,
           '--trend-stroke': `${appearance.trendStrokeWidth}px`,
           '--loading-fade': `${Math.min(loadingCrossfadeMs, loadingIntervalMs)}ms`,
         } as CSSProperties

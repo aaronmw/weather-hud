@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Lexend } from 'next/font/google'
+import { B612 } from 'next/font/google'
 import Script from 'next/script'
 import './globals.css'
 
@@ -11,9 +11,10 @@ if (process.env.HUD_DEV_PANEL_AVAILABLE === '1') {
   require('./weather-dev-panel.css')
 }
 
-const lexend = Lexend({
+const b612 = B612({
   variable: '--font-body',
   subsets: ['latin'],
+  weight: ['400', '700'],
 })
 
 export const metadata: Metadata = {
@@ -38,7 +39,7 @@ export default function RootLayout({
           strategy="afterInteractive"
         />
       </head>
-      <body className={`${lexend.variable} font-semibold antialiased`}>
+      <body className={`${b612.variable} font-semibold antialiased`}>
         {children}
       </body>
     </html>

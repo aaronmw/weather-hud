@@ -7,7 +7,11 @@ import {
   temperatureSegments,
   type TemperaturePoint,
 } from '@/lib/temperature-trend'
-import { trendLayers } from '@/lib/trend-paint'
+import {
+  markerFace,
+  temperatureColor,
+  temperaturePalette,
+} from '@/lib/trend-paint'
 import { Icon, type IconString } from './Icon'
 import { PopBadgeShape } from './PopBadgeShape'
 import { TrendRibbon } from './TrendRibbon'
@@ -16,6 +20,7 @@ import styles from './TemperatureCurveChart.module.css'
 interface TrendLineProps {
   colors: HudColors
   colorMode: HudAppearance['trendColorMode']
+  connectMarkerColors: boolean
   strokeWidth: number
   badgeRadius: number
   points: TemperaturePoint[]
@@ -29,6 +34,7 @@ interface TrendLineProps {
 export function TemperatureTrendLine({
   colors,
   colorMode,
+  connectMarkerColors,
   strokeWidth,
   points,
   badgeRadius,
@@ -67,20 +73,32 @@ export function TemperatureTrendLine({
     : ''
   const byTemperature = colorMode === 'temperature'
   const markerColor = colors['icon-background']
-  const layers = trendLayers(
-    colors,
-    byTemperature,
-    size ? requestedMarkers : [],
-    strokeWidth,
-  )
-  const { markers, tintedOutline, hasOutline, cutOutOutline } = layers
-  const badges = size
-    ? requestedMarkers.filter((m) => m.kind === 'badged-condition')
-    : []
-  const badgePaint = {
-    href: `#${id}-badges`,
-    color: colors['pop-background'],
+  const markers = size ? requestedMarkers : []
+  const badges = markers
+    .filter((m) => m.kind === 'badged-condition')
+    .map((marker) => ({
+      ...marker,
+      href: `#${id}-badge-face-${marker.index}`,
+      color: markerFace(
+        colors['pop-background'],
+        byTemperature
+          ? temperatureColor(points[marker.index].temperature, colors)
+          : colors.trend,
+      ),
+    }))
+  const translucentBadges = badges.filter(({ color }) => colorAlpha(color) < 1)
+  // Later badges own their overlap, including when their sampled line is translucent.
+  function belowBadgesAfter(index: number) {
+    const first = translucentBadges.find((badge) => badge.index > index)
+    return first ? `url(#${id}-under-badge-${first.index})` : undefined
   }
+  const tintedOutline = strokeWidth > 0 && badges.length > 0
+  const cutOutOutline =
+    strokeWidth > 0 &&
+    (tintedOutline ||
+      (byTemperature ? temperaturePalette(colors) : [colors.trend]).some(
+        (c) => colorAlpha(c) < 1,
+      ))
   const joins = markerFillets(
     segments,
     markers,
@@ -99,23 +117,17 @@ export function TemperatureTrendLine({
     width: Math.max(width, ...pixels.map((p) => p.x)) + 2 * margin,
     height: Math.max(height, ...pixels.map((p) => p.y)) + margin - minY,
   }
-  const ribbon = (fill: string, filletOpacity = 1) => (
+  const silhouette = (fill: string) => (
     <>
       <use
         href={`#${id}-joins`}
         fill={fill}
-        opacity={filletOpacity}
       />
       <use
         href={`#${id}-curve`}
         stroke={fill}
         strokeWidth={lineThickness}
       />
-    </>
-  )
-  const silhouette = (fill: string) => (
-    <>
-      {ribbon(fill)}
       <use
         href={`#${id}-markers`}
         fill={fill}
@@ -180,10 +192,12 @@ export function TemperatureTrendLine({
         {badges.length > 0 && strokeWidth > 0 && (
           <g id={`${id}-badge-outline`}>{outline('currentColor')}</g>
         )}
-        <g id={`${id}-badges`}>
-          {badges.map(({ index, radius, badgeAbove }) => (
+        {badges.map(({ index, radius, badgeAbove, href }) => (
+          <g
+            key={index}
+            id={href.slice(1)}
+          >
             <PopBadgeShape
-              key={index}
               id={`${id}-badge-${index}`}
               outlineHref={`#${id}-badge-outline`}
               center={pixels[index]}
@@ -193,8 +207,28 @@ export function TemperatureTrendLine({
               strokeWidth={strokeWidth}
               rounding={markerJoinRounding / 2}
             />
-          ))}
-        </g>
+          </g>
+        ))}
+        {translucentBadges.map(({ index }, i) => (
+          <mask
+            key={index}
+            id={`${id}-under-badge-${index}`}
+            maskUnits="userSpaceOnUse"
+            {...bounds}
+          >
+            <rect
+              {...bounds}
+              fill="white"
+            />
+            {translucentBadges.slice(i).map(({ href }) => (
+              <use
+                key={href}
+                href={href}
+                fill="black"
+              />
+            ))}
+          </mask>
+        ))}
         {cutOutOutline && (
           <mask
             id={`${id}-outside`}
@@ -209,34 +243,20 @@ export function TemperatureTrendLine({
           </mask>
         )}
       </defs>
-      <g opacity={layers.opacity}>
-        {hasOutline && !tintedOutline && (
-          <g opacity={layers.markerOpacity}>
+      <g mask={belowBadgesAfter(-1)}>
+        {strokeWidth > 0 && !tintedOutline && (
+          <g opacity={colorAlpha(markerColor)}>
             {outline(markerColor.slice(0, 7))}
           </g>
         )}
-        {layers.useColorField ? (
-          <TrendRibbon
-            {...ribbonProps}
-            id={id}
-            silhouette={silhouette}
-          />
-        ) : (
-          <>
-            <g opacity={layers.lineOpacity}>
-              {ribbon(colors.trend.slice(0, 7), layers.filletOpacity)}
-            </g>
-            <use
-              href={`#${id}-markers`}
-              fill={markerColor.slice(0, 7)}
-              opacity={layers.markerOpacity}
-            />
-          </>
-        )}
-      </g>
-      {/* SVG paint order puts the complete badge over the condition glyph. */}
-      {size &&
-        requestedMarkers
+        <TrendRibbon
+          {...ribbonProps}
+          connectMarkerColors={connectMarkerColors}
+          id={id}
+          silhouette={silhouette}
+        />
+        {/* SVG paint order puts the complete badge over the condition glyph. */}
+        {markers
           .filter(({ kind }) => kind !== 'pop')
           .map(({ index, radius }) => (
             <foreignObject
@@ -253,30 +273,24 @@ export function TemperatureTrendLine({
               />
             </foreignObject>
           ))}
-      {tintedOutline ? (
-        <TrendRibbon
-          {...ribbonProps}
-          id={`${id}-stroke`}
-          outlineWidth={strokeWidth}
-          badgePaint={badgePaint}
-          silhouette={(paint) => (
-            <>
-              {outline(paint)}
-              <use
-                href={badgePaint.href}
-                fill={paint}
-              />
-            </>
-          )}
-        />
-      ) : (
-        badges.length > 0 && (
-          <use
-            href={badgePaint.href}
-            fill={badgePaint.color}
+        {tintedOutline && (
+          <TrendRibbon
+            {...ribbonProps}
+            id={`${id}-stroke`}
+            outlineWidth={strokeWidth}
+            silhouette={outline}
           />
-        )
-      )}
+        )}
+      </g>
+      {badges.map(({ href, color, index }) => (
+        <use
+          key={href}
+          href={href}
+          fill={color.slice(0, 7)}
+          mask={belowBadgesAfter(index)}
+          opacity={colorAlpha(color)}
+        />
+      ))}
     </svg>
   )
 }
