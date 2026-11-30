@@ -93,7 +93,10 @@ export function DevPanel(props: DevPanelProps) {
           onLoad={(event) => {
             const link = event.currentTarget
             void document.fonts
-              .load(`600 16px ${JSON.stringify(props.baseFont)}`, 'Now 12°')
+              .load(
+                `${props.fontWeight} 16px ${JSON.stringify(props.baseFont)}`,
+                '12:34 −5°',
+              )
               .catch(() => reportFontError(link))
           }}
         />

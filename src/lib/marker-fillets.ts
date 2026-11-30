@@ -1,12 +1,4 @@
-import {
-  cubicCommand,
-  type TrendPoint,
-  type TrendSegment,
-} from './temperature-trend'
-
-function lerp(a: TrendPoint, b: TrendPoint, t: number) {
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
-}
+import { cubicCommand, lerp, type TrendSegment } from './temperature-trend'
 
 // Split at the contact so the inside of the patch follows the exact trend.
 function contact(
@@ -117,32 +109,56 @@ export function markerFilletRadius(markerRadius: number, rounding: number) {
 }
 
 export function markerFillets(
-  segments: TrendSegment[],
+  spans: TrendSegment[][],
   markers: TrendMarker[],
   lineThickness: number,
   rounding: number,
+  stepped = false,
 ) {
   const halfStroke = lineThickness / 2
-  if (!segments.length || !rounding || !halfStroke) return ''
+  if (!spans.length || !rounding || !halfStroke) return ''
+  const segments = spans.flat()
+  // A step has several cubics per hour. Limit each fillet search to halfway
+  // towards the next marker while keeping the complete centreline as its path.
+  const offsets = [0]
+  for (const span of spans)
+    offsets.push(offsets[offsets.length - 1] + span.length)
+  function segmentOffset(hour: number) {
+    const i = Math.floor(hour)
+    return offsets[i] + (hour - i) * (spans[i]?.length ?? 0)
+  }
   const paths: string[] = []
   for (const [i, { index, radius: markerRadius }] of markers.entries()) {
     if (markerRadius <= halfStroke) continue
     const radius = markerFilletRadius(markerRadius, rounding)
     for (const direction of [-1, 1]) {
       const neighbor = markers[i + direction]?.index
+      const start = offsets[index]
       const branch =
         direction === 1
-          ? segments.slice(index)
+          ? segments.slice(start)
           : segments
-              .slice(0, index)
+              .slice(0, start)
               .reverse()
               .map(([a, b, c, d]): TrendSegment => [d, c, b, a])
       const extent =
-        neighbor === undefined ? branch.length : Math.abs(neighbor - index) / 2
+        neighbor === undefined
+          ? branch.length
+          : Math.abs(segmentOffset((neighbor + index) / 2) - start)
       if (!extent) continue
+      // On a step, both sides of the marker must meet the same horizontal
+      // leg. Searching past its elbow can fill the wedge down to the ramp.
+      const joinExtent = stepped ? Math.min(1, extent) : extent
       for (const side of [-1, 1]) {
         paths.push(
-          filletOnSide(branch, extent, markerRadius, halfStroke, radius, side),
+          filletOnSide(
+            branch,
+            joinExtent,
+            markerRadius,
+            halfStroke,
+            radius,
+            side,
+          ),
         )
       }
     }

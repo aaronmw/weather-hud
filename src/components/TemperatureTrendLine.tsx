@@ -4,7 +4,7 @@ import { colorAlpha, type HudColors } from '@/lib/hud-colors'
 import { markerFillets, type TrendMarker } from '@/lib/marker-fillets'
 import {
   cubicCommand,
-  temperatureSegments,
+  temperatureSpans,
   type TemperaturePoint,
 } from '@/lib/temperature-trend'
 import {
@@ -20,6 +20,7 @@ import styles from './TemperatureCurveChart.module.css'
 interface TrendLineProps {
   colors: HudColors
   colorMode: HudAppearance['trendColorMode']
+  colorLimit: number
   connectMarkerColors: boolean
   strokeWidth: number
   badgeRadius: number
@@ -27,6 +28,8 @@ interface TrendLineProps {
   conditionIcons: IconString[]
   markers: TrendMarker[]
   smoothing: number
+  stepAmount: number
+  cornerRounding: number
   lineThickness: number
   markerJoinRounding: number
 }
@@ -34,6 +37,7 @@ interface TrendLineProps {
 export function TemperatureTrendLine({
   colors,
   colorMode,
+  colorLimit,
   connectMarkerColors,
   strokeWidth,
   points,
@@ -41,6 +45,8 @@ export function TemperatureTrendLine({
   markers: requestedMarkers,
   conditionIcons,
   smoothing,
+  stepAmount,
+  cornerRounding,
   lineThickness,
   markerJoinRounding,
 }: TrendLineProps) {
@@ -66,14 +72,24 @@ export function TemperatureTrendLine({
     x: (x * width) / 100,
     y: (y * height) / 100,
   }))
-  const segments = temperatureSegments(pixels, smoothing)
+  const markers = size ? requestedMarkers : []
+  const radii = new Map(
+    markers.map(({ index, radius }) => [index, radius + strokeWidth]),
+  )
+  const spans = temperatureSpans(
+    pixels,
+    radii,
+    smoothing,
+    stepAmount,
+    cornerRounding,
+  )
+  const segments = spans.flat()
   const start = pixels[0]
   const line = start
     ? `M ${start.x} ${start.y} ${segments.length ? segments.map(cubicCommand).join(' ') : 'h 0'}`
     : ''
   const byTemperature = colorMode === 'temperature'
   const markerColor = colors['icon-background']
-  const markers = size ? requestedMarkers : []
   const badges = markers
     .filter((m) => m.kind === 'badged-condition')
     .map((marker) => ({
@@ -82,7 +98,7 @@ export function TemperatureTrendLine({
       color: markerFace(
         colors['pop-background'],
         byTemperature
-          ? temperatureColor(points[marker.index].temperature, colors)
+          ? temperatureColor(points[marker.index].temperature, colors, colorLimit)
           : colors.trend,
       ),
     }))
@@ -100,10 +116,11 @@ export function TemperatureTrendLine({
         (c) => colorAlpha(c) < 1,
       ))
   const joins = markerFillets(
-    segments,
+    spans,
     markers,
     lineThickness,
     markerJoinRounding,
+    stepAmount > 0,
   )
   const margin =
     Math.max(lineThickness / 2, ...markers.map(({ radius }) => radius)) +
@@ -152,6 +169,7 @@ export function TemperatureTrendLine({
   )
   const ribbonProps = {
     colors,
+    colorLimit,
     height,
     bounds,
     points,
@@ -172,7 +190,7 @@ export function TemperatureTrendLine({
           d={line}
           fill="none"
           strokeLinecap="round"
-          strokeLinejoin="round"
+          strokeLinejoin={stepAmount > 0 ? 'miter' : 'round'}
           vectorEffect={size ? undefined : 'non-scaling-stroke'}
         />
         <path

@@ -6,12 +6,14 @@ import {
   conditionMarkerSizeRange,
   iconScaleRange,
   timeSizeRange,
+  fontWeightRange,
   colonBlinkRateRange,
   loadingIntervalRange,
   loadingCrossfadeRange,
   maxMarkerJoinRounding,
   maxSeamBlend,
   maxTrendStrokeWidth,
+  trendColorLimitRange,
 } from '@/lib/hud-appearance'
 import { hudColorKeys, hudColorTokens, markerPalettes } from '@/lib/hud-colors'
 import { mountGoogleFontPicker } from './google-font-picker'
@@ -100,6 +102,7 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
               },
             ),
         },
+        appearanceNumber('fontWeight', 'Font weight', fontWeightRange, ''),
         appearanceNumber('timeSize', 'Time size', timeSizeRange, 'px', 0.1),
         appearanceNumber(
           'colonBlinkRate',
@@ -109,6 +112,12 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           0.1,
         ),
         appearanceNumber('tempSize', 'Temp size'),
+        appearanceNumber(
+          'minusSignScale',
+          'Minus sign scale',
+          { min: 0, max: 200 },
+          '%',
+        ),
         appearanceNumber(
           'conditionMarkerSize',
           'Condition marker size',
@@ -180,6 +189,15 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           set: (trendColorMode) =>
             model().onAppearanceChange({ trendColorMode }),
         },
+        {
+          ...appearanceNumber(
+            'trendColorLimit',
+            'Temperature limit (±)',
+            trendColorLimitRange,
+            '°C',
+          ),
+          disabled: () => model().trendColorMode !== 'temperature',
+        },
         ...hudColorKeys.map(colorField),
       ],
     },
@@ -199,10 +217,26 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           get: () => model().labelPosition,
           set: (value) => model().onLabelPositionChange(value),
         },
+        appearanceNumber(
+          'stepAmount',
+          'Step amount',
+          { min: 0, max: 100 },
+          '%',
+        ),
+        {
+          ...appearanceNumber(
+            'cornerRounding',
+            'Corner rounding',
+            { min: 0, max: 100 },
+            '%',
+          ),
+          disabled: () => model().stepAmount === 0,
+        },
         {
           kind: 'number',
           id: 'smoothing',
           label: 'Line smoothing',
+          disabled: () => model().stepAmount > 0,
           min: 0,
           max: 100,
           step: 1,

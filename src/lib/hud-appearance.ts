@@ -1,9 +1,11 @@
 export interface HudAppearance {
   sizeUnit: 'px'
   baseFont: string
+  fontWeight: number
   colonBlinkRate: number
   timeSize: number
   tempSize: number
+  minusSignScale: number
   iconCircles: boolean
   hourCircles: boolean
   tempCircles: boolean
@@ -16,7 +18,10 @@ export interface HudAppearance {
   iconWeight: 'thin' | 'light' | 'regular' | 'solid'
   sharpIcons: boolean
   trendColorMode: 'solid' | 'temperature'
+  trendColorLimit: number
   connectMarkerColors: boolean
+  stepAmount: number
+  cornerRounding: number
   trendStrokeWidth: number
   loadingIntervalMs: number
   loadingCrossfadeMs: number
@@ -33,10 +38,12 @@ export function conditionIconVariant({
 export const loadingIntervalRange = { min: 100, max: 5000 } as const
 export const loadingCrossfadeRange = { min: 0, max: 5000 } as const
 export const hudSizeRange = { min: 1, max: 512 } as const
+export const fontWeightRange = { min: 100, max: 900 } as const
 export const colonBlinkRateRange = { min: 0, max: 2 } as const
 export const timeSizeRange = { min: 1, max: 1024 } as const
 export const maxMarkerJoinRounding = 150
 export const maxTrendStrokeWidth = 100
+export const trendColorLimitRange = { min: 10, max: 40 } as const
 export const maxSeamBlend = 200
 export const conditionMarkerSizeRange = {
   min: 1,
@@ -47,9 +54,11 @@ export const iconScaleRange = { min: 50, max: 150 } as const
 export const defaultAppearance: HudAppearance = {
   sizeUnit: 'px',
   baseFont: 'B612',
+  fontWeight: 600,
   timeSize: 51.2,
   colonBlinkRate: 1,
   tempSize: 160,
+  minusSignScale: 100,
   iconCircles: true,
   hourCircles: true,
   tempCircles: false,
@@ -62,7 +71,10 @@ export const defaultAppearance: HudAppearance = {
   iconWeight: 'solid',
   sharpIcons: true,
   trendColorMode: 'solid',
+  trendColorLimit: 30,
   connectMarkerColors: false,
+  stepAmount: 50,
+  cornerRounding: 100,
   trendStrokeWidth: 0,
   loadingIntervalMs: 200,
   loadingCrossfadeMs: 50,

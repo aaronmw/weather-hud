@@ -60,3 +60,91 @@ export function temperatureSegments(
     ]
   })
 }
+
+export function lerp(a: TrendPoint, b: TrendPoint, t: number): TrendPoint {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
+}
+
+function straight(a: TrendPoint, b: TrendPoint): TrendSegment {
+  return [a, lerp(a, b, 1 / 3), lerp(a, b, 2 / 3), b]
+}
+
+function steppedSpan(
+  a: TrendPoint,
+  b: TrendPoint,
+  leftRadius: number,
+  rightRadius: number,
+  step: number,
+  rounding: number,
+): TrendSegment[] {
+  if (a.y === b.y) return [straight(a, b)]
+
+  const left = a.x + leftRadius
+  const right = b.x - rightRadius
+  const gap = Math.max(0, right - left)
+  const middle = gap > 0 ? (left + right) / 2 : (a.x + b.x) / 2
+  const rampWidth = gap * (1 - step)
+  const first = { x: middle - rampWidth / 2, y: a.y }
+  const last = { x: middle + rampWidth / 2, y: b.y }
+  const rise = b.y - a.y
+  const rampLength = Math.hypot(rampWidth, rise)
+
+  // Reserve both rims and at most half of the sloping leg for each elbow.
+  const trim = Math.min((gap * step) / 2, rampLength / 2) * rounding
+  const ramp = { x: rampWidth / rampLength, y: rise / rampLength }
+  const horizontal = { x: 1, y: 0 }
+  // Cubic approximation of a circular arc, tangent to both straight legs.
+  const angle = Math.atan2(Math.abs(rise), rampWidth)
+  const handle = (trim * (4 / 3) * Math.tan(angle / 4)) / Math.tan(angle / 2)
+  function elbow(
+    vertex: TrendPoint,
+    incoming: TrendPoint,
+    outgoing: TrendPoint,
+  ): TrendSegment {
+    const along = (direction: TrendPoint, distance: number) => ({
+      x: vertex.x + direction.x * distance,
+      y: vertex.y + direction.y * distance,
+    })
+    return [
+      along(incoming, -trim),
+      along(incoming, handle - trim),
+      along(outgoing, trim - handle),
+      along(outgoing, trim),
+    ]
+  }
+
+  const enter = elbow(first, horizontal, ramp)
+  const exit = elbow(last, ramp, horizontal)
+  return [
+    straight(a, enter[0]),
+    enter,
+    straight(enter[3], exit[0]),
+    exit,
+    straight(exit[3], b),
+  ].filter(
+    ([start, , , end]) => Math.hypot(end.x - start.x, end.y - start.y) > 1e-7,
+  )
+}
+
+export function temperatureSpans(
+  points: TrendPoint[],
+  radii: ReadonlyMap<number, number>,
+  smoothing: number,
+  stepAmount: number,
+  cornerRounding: number,
+): TrendSegment[][] {
+  if (!stepAmount)
+    return temperatureSegments(points, smoothing).map((curve) => [curve])
+  return points
+    .slice(1)
+    .map((point, i) =>
+      steppedSpan(
+        points[i],
+        point,
+        radii.get(i) ?? 0,
+        radii.get(i + 1) ?? 0,
+        stepAmount / 100,
+        cornerRounding / 100,
+      ),
+    )
+}

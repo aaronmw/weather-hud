@@ -14,7 +14,6 @@ import {
 } from '@/lib/config'
 import type { ForecastSlot } from '@/lib/forecast-preview'
 import { type WeatherData } from '@/lib/ec-weather'
-import { formatNumeric } from '@/lib/format'
 import { conditionIconVariant, type HudAppearance } from '@/lib/hud-appearance'
 import type { HudColors } from '@/lib/hud-colors'
 import { getSunTimes } from '@/lib/sun'
@@ -148,6 +147,7 @@ export function TemperatureCurveChart({
               : undefined,
           '--time-size': `${appearance.timeSize}px`,
           '--temp-size': `${appearance.tempSize}px`,
+          '--minus-sign-scale': appearance.minusSignScale / 100,
           '--condition-marker-size': `${appearance.conditionMarkerSize}px`,
           '--condition-icon-scale': appearance.conditionIconScale / 100,
           '--pop-marker-icon-scale': appearance.popMarkerIconScale / 100,
@@ -159,6 +159,7 @@ export function TemperatureCurveChart({
       aria-label="Hourly weather"
     >
       <ForecastScenes
+        iconVariant={iconVariant}
         colors={colors}
         hours={hours}
         animated={animated}
@@ -240,7 +241,10 @@ export function TemperatureCurveChart({
                     circle={appearance.tempCircles}
                     style={pointStyle}
                   >
-                    {formatNumeric(hour.temp)}°
+                    {hour.temp < 0 && (
+                      <span className={styles.minusSign}>−</span>
+                    )}
+                    {Math.abs(hour.temp)}°
                   </ChartLabel>
                   {iconPosition !== 'bottom' && icon}
                   {!showIcon && popIcon}
@@ -270,7 +274,10 @@ export function TemperatureCurveChart({
             <TemperatureTrendLine
               colors={colors}
               colorMode={appearance.trendColorMode}
+              colorLimit={appearance.trendColorLimit}
               connectMarkerColors={appearance.connectMarkerColors}
+              stepAmount={appearance.stepAmount}
+              cornerRounding={appearance.cornerRounding}
               strokeWidth={appearance.trendStrokeWidth}
               badgeRadius={appearance.rainBadgeSize / 2}
               points={points}

@@ -215,13 +215,18 @@
   top: 50%;
   transform: translate(-50%, calc(-100% - 0.4em - var(--clearance)));
   font-size: var(--temp-size);
-  font-weight: 600;
   white-space: nowrap;
   z-index: 1;
 }
 
 .chart[data-position='below'] .temperature {
   transform: translate(-50%, calc(0.4em + var(--clearance)));
+}
+
+.minusSign {
+  display: inline-block;
+  transform: scaleX(var(--minus-sign-scale));
+  transform-origin: right center;
 }
 
 .line {

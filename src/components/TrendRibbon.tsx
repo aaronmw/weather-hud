@@ -167,6 +167,7 @@ function RibbonField({
 interface RibbonProps {
   id: string
   colors: HudColors
+  colorLimit: number
   bounds: Bounds
   height: number
   points: TemperaturePoint[]
@@ -181,6 +182,7 @@ interface RibbonProps {
 export function TrendRibbon({
   id,
   colors,
+  colorLimit,
   bounds,
   height,
   points,
@@ -194,7 +196,7 @@ export function TrendRibbon({
   const paint = outlineWidth
     ? colors['icon-background']
     : byTemperature
-      ? temperaturePaint(points, height, colors)
+      ? temperaturePaint(points, height, colors, colorLimit)
       : colors.trend
   const radiusByIndex = new Map(
     discs.map(({ index, radius }) => [index, radius + outlineWidth]),
@@ -203,7 +205,7 @@ export function TrendRibbon({
     const radius = discRadius + outlineWidth
     const center = pixels[index]
     const base = byTemperature
-      ? temperatureColor(points[index].temperature, colors)
+      ? temperatureColor(points[index].temperature, colors, colorLimit)
       : colors.trend
     const tint = colors[kind === 'pop' ? 'pop-background' : 'icon-background']
     const color = outlineWidth

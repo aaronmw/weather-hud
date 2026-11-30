@@ -6,6 +6,8 @@ import type { HudColors } from '@/lib/hud-colors'
 import { scenePaints, type SceneLayerId } from '@/lib/scene-colors'
 import { getConditionPresentation } from '@/lib/condition-icons'
 import { twJoin } from 'tailwind-merge'
+import type { IconVariant } from './Icon/types'
+import { PrecipitationScene } from './PrecipitationScene'
 import styles from './TemperatureCurveChart.module.css'
 
 const CLOUD_LAYER_WIDTH_CQH = (2782 / 1954) * 100
@@ -36,7 +38,11 @@ interface ColumnSceneRun {
 
 interface SceneLayerDefinition {
   id: SceneLayerId
-  renderElement: (animated: boolean) => ReactElement
+  renderElement: (
+    animated: boolean,
+    hourCount: number,
+    variant: IconVariant,
+  ) => ReactElement
 }
 
 function TiledSceneLayer({ src }: { src: string }) {
@@ -97,35 +103,6 @@ function CloudSceneLayer({ animated }: { animated: boolean }) {
             }
           />
         )),
-      )}
-    </div>
-  )
-}
-
-function RainSceneLayer({ animated }: { animated: boolean }) {
-  return (
-    <div
-      className={twJoin(
-        'absolute inset-0 overflow-hidden',
-        !animated && 'weather-cloud-fade-in',
-      )}
-    >
-      <Image
-        src="/rain-low.png"
-        alt=""
-        fill
-        sizes="100vw"
-        className={twJoin(animated && 'weather-rain-fall', 'object-cover')}
-      />
-      {animated && (
-        <Image
-          src="/rain-low.png"
-          alt=""
-          fill
-          sizes="100vw"
-          className="weather-rain-fall object-cover"
-          style={{ animationDelay: '-0.5s' }}
-        />
       )}
     </div>
   )
@@ -253,7 +230,25 @@ const SCENE_LAYERS = {
   },
   rain: {
     id: 'rain',
-    renderElement: (animated) => <RainSceneLayer animated={animated} />,
+    renderElement: (animated, hourCount, variant) => (
+      <PrecipitationScene
+        kind="rain"
+        animated={animated}
+        hourCount={hourCount}
+        variant={variant}
+      />
+    ),
+  },
+  snow: {
+    id: 'snow',
+    renderElement: (animated, hourCount, variant) => (
+      <PrecipitationScene
+        kind="snow"
+        animated={animated}
+        hourCount={hourCount}
+        variant={variant}
+      />
+    ),
   },
   lightning: {
     id: 'lightning',
@@ -272,6 +267,7 @@ const WEATHER_EFFECTS = [
   SCENE_LAYERS.clouds,
   SCENE_LAYERS.skyStormy,
   SCENE_LAYERS.rain,
+  SCENE_LAYERS.snow,
   SCENE_LAYERS.lightning,
 ]
 
@@ -295,6 +291,7 @@ function getColumnSceneLayers(label: SceneHour): SceneLayerDefinition[] {
   if (condition.hasClouds) layers.push(SCENE_LAYERS.clouds)
   if (condition.showsStormSky) layers.push(SCENE_LAYERS.skyStormy)
   if (condition.showsRain) layers.push(SCENE_LAYERS.rain)
+  if (condition.showsSnow) layers.push(SCENE_LAYERS.snow)
   if (condition.showsLightning) layers.push(SCENE_LAYERS.lightning)
 
   return layers
@@ -337,8 +334,10 @@ export function ForecastScenes({
   hours,
   animated,
   colors,
+  iconVariant,
 }: {
   hours: SceneHour[]
+  iconVariant: IconVariant
   animated: boolean
   colors: HudColors
 }) {
@@ -411,7 +410,11 @@ export function ForecastScenes({
                     : undefined,
                 }}
               >
-                {layer.renderElement(animated)}
+                {layer.renderElement(
+                  animated,
+                  endIndex - startIndex + 1,
+                  iconVariant,
+                )}
               </div>
             )}
           </div>

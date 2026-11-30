@@ -56,11 +56,11 @@ const layers = {
   'lens-flare': [['sunlight', solid]],
   clouds: [['clouds', solid]],
   'sky-stormy': [['storm', solid]],
-  rain: [['rain', solid]],
   lightning: [['lightning', solid]],
 } satisfies Record<string, Stop[]>
 
-export type SceneLayerId = keyof typeof layers
+type TextureLayerId = keyof typeof layers
+export type SceneLayerId = TextureLayerId | 'rain' | 'snow'
 
 interface ScenePaint {
   matrix?: string
@@ -70,7 +70,7 @@ interface ScenePaint {
 
 export function scenePaints(colors: HudColors) {
   const result: Partial<Record<SceneLayerId, ScenePaint>> = {}
-  for (const layer of Object.keys(layers) as SceneLayerId[]) {
+  for (const layer of Object.keys(layers) as TextureLayerId[]) {
     const stops: Stop[] = layers[layer]
     if (
       stops.every(

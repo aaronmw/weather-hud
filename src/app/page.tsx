@@ -189,6 +189,7 @@ export default function Home() {
       ]),
     ),
     '--hud-text-shadow': textShadow,
+    fontWeight: appearance.fontWeight,
     fontFamily:
       appearance.baseFont === defaultAppearance.baseFont
         ? undefined

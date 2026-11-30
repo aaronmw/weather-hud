@@ -1,5 +1,3 @@
-const MINUS = '\u2013'
-
 const CARDINALS = [
   'N',
   'NNE',
@@ -18,10 +16,6 @@ const CARDINALS = [
   'NW',
   'NNW',
 ] as const
-
-export function formatNumeric(value: string | number): string {
-  return String(value).replace(/^-/, MINUS)
-}
 
 export function degreesToCardinal(deg: number): string {
   const i = Math.round(deg / 22.5) % 16

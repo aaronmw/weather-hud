@@ -1,0 +1,51 @@
+.field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  color: var(--hud-rain);
+}
+
+.field[data-kind='snow'] {
+  color: var(--hud-snow);
+}
+
+.particle {
+  position: absolute;
+  line-height: 1;
+  top: var(--rest-y);
+}
+
+.glyph {
+  display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .field[data-animated] .particle {
+    top: -1.5em;
+    animation: fall var(--fall-time) linear var(--fall-delay) infinite;
+  }
+
+  .field[data-animated][data-kind='snow'] .glyph {
+    animation: sway var(--sway-time) ease-in-out var(--fall-delay) infinite alternate;
+  }
+}
+
+@keyframes fall {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(115vh + 2em));
+    transform: translateY(calc(100cqh + 2em));
+  }
+}
+
+@keyframes sway {
+  from {
+    transform: translateX(-0.9em) rotate(-18deg);
+  }
+  to {
+    transform: translateX(0.9em) rotate(18deg);
+  }
+}

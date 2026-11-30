@@ -14,6 +14,7 @@ import {
   conditionMarkerSizeRange,
   iconScaleRange,
   hudSizeRange,
+  fontWeightRange,
   timeSizeRange,
   colonBlinkRateRange,
   loadingIntervalRange,
@@ -21,6 +22,7 @@ import {
   maxMarkerJoinRounding,
   maxSeamBlend,
   maxTrendStrokeWidth,
+  trendColorLimitRange,
 } from './hud-appearance'
 
 const storageKey = 'weather-hud:dev-settings:v1'
@@ -153,6 +155,12 @@ function restore(saved: Record<string, unknown>): Settings {
         typeof a.baseFont === 'string' && a.baseFont.trim()
           ? a.baseFont
           : d.baseFont,
+      fontWeight: numberIn(
+        a.fontWeight,
+        fontWeightRange.min,
+        fontWeightRange.max,
+        d.fontWeight,
+      ),
       colonBlinkRate: numberIn(
         a.colonBlinkRate,
         colonBlinkRateRange.min,
@@ -167,6 +175,7 @@ function restore(saved: Record<string, unknown>): Settings {
           numberIn(a.numberSizeIncrease, 1, 2, 1.6),
       ),
       tempSize: numberIn(sizes.tempSize, min, max, d.tempSize),
+      minusSignScale: numberIn(a.minusSignScale, 0, 200, d.minusSignScale),
       ...markers,
       rainMarkerSize: numberIn(markerSize, min, max, d.rainMarkerSize),
       rainBadgeSize: numberIn(badgeSize, min, max, d.rainBadgeSize),
@@ -187,6 +196,14 @@ function restore(saved: Record<string, unknown>): Settings {
         d.trendColorMode,
       ),
       connectMarkerColors: a.connectMarkerColors === true,
+      trendColorLimit: numberIn(
+        a.trendColorLimit,
+        trendColorLimitRange.min,
+        trendColorLimitRange.max,
+        d.trendColorLimit,
+      ),
+      stepAmount: numberIn(a.stepAmount, 0, 100, d.stepAmount),
+      cornerRounding: numberIn(a.cornerRounding, 0, 100, d.cornerRounding),
       trendStrokeWidth: numberIn(
         a.trendStrokeWidth,
         0,

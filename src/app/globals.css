@@ -51,7 +51,6 @@
 @utility text-big {
   @apply text-[2.16rem];
   @apply leading-[1em];
-  @apply font-semibold;
   @apply text-shadow-big;
 }
 
@@ -125,23 +124,6 @@ body {
   }
 }
 
-@keyframes weather-rain-fall {
-  0% {
-    opacity: 0;
-    transform: translateY(-25%);
-  }
-
-  50% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateY(25%);
-  }
-}
-
 @keyframes weather-lightning-flash {
   0% {
     opacity: 0;
@@ -191,11 +173,6 @@ body {
 
 @utility weather-cloud-fade-in {
   animation: weather-cloud-fade-in 3s linear both;
-}
-
-@utility weather-rain-fall {
-  animation: weather-rain-fall 1s linear infinite;
-  will-change: transform, opacity;
 }
 
 @utility weather-lightning-flash {

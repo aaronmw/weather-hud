@@ -1,7 +1,5 @@
 import type { HudAppearance } from './hud-appearance'
 
-export const trendAnchorTemperature = 30
-
 // Sky endpoints are sampled from the original artwork. Layers shared by
 // several forecasts (such as rain at night and during the day) share a token.
 export const hudColorTokens = {
@@ -16,6 +14,7 @@ export const hudColorTokens = {
   clouds: ['Clouds', '#020202'],
   storm: ['Storm sky', '#010101'],
   rain: ['Rain', '#ffffff'],
+  snow: ['Snow', '#ffffff'],
   lightning: ['Lightning', '#ffffff'],
   'scene-backdrop': ['Sky backdrop', '#102b39'],
   'hour-foreground': ['Hour foreground', '#ffffff'],
@@ -27,9 +26,9 @@ export const hudColorTokens = {
   'temp-foreground': ['Temperature foreground', '#ffffff'],
   'temp-background': ['Temperature background', '#000000'],
   trend: ['Trend line', '#ffffff'],
-  'trend-cold': [`Trend at −${trendAnchorTemperature}°C`, '#0066ff'],
+  'trend-cold': ['Trend at cold limit', '#0066ff'],
   'trend-zero': ['Trend at 0°C', '#ffffff'],
-  'trend-hot': [`Trend at ${trendAnchorTemperature}°C`, '#ff3028'],
+  'trend-hot': ['Trend at hot limit', '#ff3028'],
   caption: ['Location and credits', '#ffe9a4'],
   'aqi-moderate': ['Moderate air quality', '#795500'],
   'aqi-sensitive': ['Unhealthy for sensitive groups', '#8a3f00'],

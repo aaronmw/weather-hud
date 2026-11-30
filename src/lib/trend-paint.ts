@@ -1,8 +1,4 @@
-import {
-  colorAlpha,
-  trendAnchorTemperature,
-  type HudColors,
-} from './hud-colors'
+import { colorAlpha, type HudColors } from './hud-colors'
 import type { TemperaturePoint } from './temperature-trend'
 
 function byteHex(value: number) {
@@ -24,11 +20,15 @@ export function mixColors(from: string, to: string, fraction: number) {
   )
 }
 
-export function temperatureColor(temperature: number, colors: HudColors) {
+export function temperatureColor(
+  temperature: number,
+  colors: HudColors,
+  limit: number,
+) {
   return mixColors(
     colors['trend-zero'],
     colors[temperature < 0 ? 'trend-cold' : 'trend-hot'],
-    Math.min(1, Math.abs(temperature) / trendAnchorTemperature),
+    Math.min(1, Math.abs(temperature) / limit),
   )
 }
 
@@ -51,19 +51,20 @@ export function temperaturePaint(
   points: TemperaturePoint[],
   height: number,
   colors: HudColors,
+  limit: number,
 ) {
   const first = points[0]
   if (!first) return colors['trend-zero']
   const other = points.find((point) => point.temperature !== first.temperature)
-  if (!other) return temperatureColor(first.temperature, colors)
+  if (!other) return temperatureColor(first.temperature, colors, limit)
 
   const yPerDegree =
     (other.y - first.y) / (other.temperature - first.temperature)
   const yAt = (temp: number) =>
     ((first.y + (temp - first.temperature) * yPerDegree) * height) / 100
   return {
-    coldY: yAt(-trendAnchorTemperature),
-    hotY: yAt(trendAnchorTemperature),
+    coldY: yAt(-limit),
+    hotY: yAt(limit),
   }
 }
 

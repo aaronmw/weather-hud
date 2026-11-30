@@ -155,12 +155,15 @@ const RAIN_CODES = new Set([
   '46',
 ])
 
+const SNOW_CODES = new Set(['08', '15', '16', '17', '18', '24'])
+
 export interface WeatherConditionPresentation {
   icon: WeatherIconName
   hasClouds: boolean
   usesDayCloudySky: boolean
   showsLensFlare: boolean
   showsStormSky: boolean
+  showsSnow: boolean
   showsRain: boolean
   showsLightning: boolean
 }
@@ -174,9 +177,28 @@ function fallbackPresentation(code: string): WeatherConditionPresentation {
     usesDayCloudySky: hasClouds && !PARTLY_CLOUDY_CODES.has(code),
     showsLensFlare: CLEAR_CODES.has(code),
     showsStormSky: showsLightning,
+    showsSnow: SNOW_CODES.has(code),
     showsRain: RAIN_CODES.has(code),
     showsLightning,
   }
+}
+
+function fallingPrecipitation(text: string) {
+  let showsSnow = false
+  let showsRain = false
+  // “Snow with a chance of rain” should show only the confirmed precipitation.
+  for (const clause of text.split(/\bwith\b|[.;]/)) {
+    if (/\b(chance|possible|possibility|probability|risk)\b/.test(clause))
+      continue
+    const snow = /\b(snow\w*|flurr\w*|blizzards?|thundersnow)\b/.test(clause)
+    showsSnow ||= snow
+    showsRain ||=
+      /\b(rain\w*|drizzl\w*)\b/.test(clause) ||
+      (!snow &&
+        !/\b(ice pellets?|sleet|hail)\b/.test(clause) &&
+        /\b(showers?|precipitation)\b/.test(clause))
+  }
+  return { showsRain, showsSnow }
 }
 
 export function getConditionPresentation(
@@ -195,6 +217,7 @@ export function getConditionPresentation(
       showsLensFlare: false,
       showsStormSky: false,
       showsRain: false,
+      showsSnow: false,
       showsLightning: false,
     }
   }
@@ -208,15 +231,13 @@ export function getConditionPresentation(
       showsLensFlare: false,
       showsStormSky: false,
       showsRain: false,
+      showsSnow: false,
       showsLightning: false,
     }
   }
 
   const isStorm = /\b(thunder\w*|lightning|storms?)\b/.test(text)
   const hasPrecipitation = /\b(rain\w*|shower\w*|drizzle|precipitation)\b/.test(
-    text,
-  )
-  const isPossible = /\b(chance|possible|possibility|probability|risk)\b/.test(
     text,
   )
   if (isStorm) {
@@ -226,7 +247,7 @@ export function getConditionPresentation(
       usesDayCloudySky: true,
       showsLensFlare: false,
       showsStormSky: true,
-      showsRain: hasPrecipitation && !isPossible,
+      ...fallingPrecipitation(text),
       showsLightning: true,
     }
   }
@@ -243,7 +264,7 @@ export function getConditionPresentation(
       usesDayCloudySky: true,
       showsLensFlare: false,
       showsStormSky: false,
-      showsRain: false,
+      ...fallingPrecipitation(text),
       showsLightning: false,
     }
   }
@@ -255,7 +276,7 @@ export function getConditionPresentation(
       usesDayCloudySky: true,
       showsLensFlare: false,
       showsStormSky: false,
-      showsRain: !isPossible,
+      ...fallingPrecipitation(text),
       showsLightning: false,
     }
   }
@@ -268,6 +289,7 @@ export function getConditionPresentation(
       showsLensFlare: false,
       showsStormSky: false,
       showsRain: false,
+      showsSnow: false,
       showsLightning: false,
     }
   }
@@ -280,6 +302,7 @@ export function getConditionPresentation(
       showsLensFlare: false,
       showsStormSky: false,
       showsRain: false,
+      showsSnow: false,
       showsLightning: false,
     }
   }
@@ -296,6 +319,7 @@ export function getConditionPresentation(
       showsLensFlare: false,
       showsStormSky: false,
       showsRain: false,
+      showsSnow: false,
       showsLightning: false,
     }
   }
@@ -308,6 +332,7 @@ export function getConditionPresentation(
       showsLensFlare: false,
       showsStormSky: false,
       showsRain: false,
+      showsSnow: false,
       showsLightning: false,
     }
   }
@@ -320,6 +345,7 @@ export function getConditionPresentation(
       showsLensFlare: true,
       showsStormSky: false,
       showsRain: false,
+      showsSnow: false,
       showsLightning: false,
     }
   }
