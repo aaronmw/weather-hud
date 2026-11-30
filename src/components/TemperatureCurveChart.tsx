@@ -170,9 +170,9 @@ export function TemperatureCurveChart({
           {columns.map((column, i) => {
             const { hour, showIcon, hasPrecipitation, badgeAbove } = column
             const pointStyle = { top: `${points[i]?.y ?? 50}%` }
-            const raindrop = hasPrecipitation && (
+            const popIcon = hasPrecipitation && (
               <Icon
-                name="droplet"
+                name={hour.temp <= 0 ? 'snowflake' : 'droplet'}
                 variant={iconVariant}
                 className={twJoin(
                   styles.raindrop,
@@ -184,7 +184,7 @@ export function TemperatureCurveChart({
             )
             const icon = showIcon && (
               <ChartLabel
-                badge={raindrop}
+                badge={popIcon}
                 circle={appearance.iconCircles}
                 className={styles.icon}
                 style={iconPosition === 'bottom' ? undefined : pointStyle}
@@ -240,7 +240,7 @@ export function TemperatureCurveChart({
                     {formatNumeric(hour.temp)}°
                   </ChartLabel>
                   {iconPosition !== 'bottom' && icon}
-                  {!showIcon && raindrop}
+                  {!showIcon && popIcon}
                 </div>
                 <span className="sr-only">
                   {hour.condition}
