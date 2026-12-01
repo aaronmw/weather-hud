@@ -61,10 +61,18 @@ export function PreventBurnIn({
       '(prefers-reduced-motion: reduce)',
     )
 
+    let previousRightBleed = -1
     const applyPosition = () => {
       const { x, y } = positionRef.current
       surface.style.setProperty('scale', String(scaleTo))
       surface.style.setProperty('translate', `${x}px ${y}px`)
+      // Distance from the chart's right edge to the screen edge, in chart
+      // pixels. Update the inherited mask coordinate only when a pixel changes.
+      const rightBleed = Math.round((boundsRef.current.maxX - x) / scaleTo)
+      if (rightBleed !== previousRightBleed) {
+        surface.style.setProperty('--burn-in-right-bleed', `${rightBleed}px`)
+        previousRightBleed = rightBleed
+      }
     }
 
     const measureBounds = () => {

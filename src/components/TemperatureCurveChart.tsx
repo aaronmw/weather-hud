@@ -267,50 +267,49 @@ export function TemperatureCurveChart({
           })}
         </ol>
         {points.length > 0 && (
-          <div
-            className={styles.plot}
-            aria-hidden
-          >
-            <TemperatureTrendLine
-              colors={colors}
-              colorMode={appearance.trendColorMode}
-              colorLimit={appearance.trendColorLimit}
-              connectMarkerColors={appearance.connectMarkerColors}
-              stepAmount={appearance.stepAmount}
-              cornerRounding={appearance.cornerRounding}
-              strokeWidth={appearance.trendStrokeWidth}
-              badgeRadius={appearance.rainBadgeSize / 2}
-              points={points}
-              conditionIcons={hours.map(({ icon }) => icon)}
-              markers={columns.flatMap<TrendMarker>(
-                ({ showIcon, hasPrecipitation, badgeAbove }, index) => {
-                  if (!showIcon && hasPrecipitation)
-                    return [
-                      {
-                        index,
-                        radius: appearance.rainMarkerSize / 2,
-                        kind: 'pop',
-                      },
-                    ]
-                  if (showIcon && lineMountedIcons)
-                    return [
-                      {
-                        index,
-                        radius: appearance.conditionMarkerSize / 2,
-                        badgeAbove,
-                        kind: hasPrecipitation
-                          ? 'badged-condition'
-                          : 'condition',
-                      },
-                    ]
-                  return []
-                },
-              )}
-              smoothing={smoothing}
-              lineThickness={lineThickness}
-              markerJoinRounding={markerJoinRounding}
-            />
-          </div>
+          <TemperatureTrendLine
+            colors={colors}
+            colorMode={appearance.trendColorMode}
+            colorLimit={appearance.trendColorLimit}
+            projectionFadeDistance={
+              points.length > hours.length ? appearance.projectionFadeDistance : 0
+            }
+            projectionEndOpacity={appearance.projectionEndOpacity}
+            connectMarkerColors={appearance.connectMarkerColors}
+            stepAmount={appearance.stepAmount}
+            cornerRounding={appearance.cornerRounding}
+            strokeWidth={appearance.trendStrokeWidth}
+            badgeRadius={appearance.rainBadgeSize / 2}
+            points={points}
+            conditionIcons={hours.map(({ icon }) => icon)}
+            markers={columns.flatMap<TrendMarker>(
+              ({ showIcon, hasPrecipitation, badgeAbove }, index) => {
+                if (!showIcon && hasPrecipitation)
+                  return [
+                    {
+                      index,
+                      radius: appearance.rainMarkerSize / 2,
+                      kind: 'pop',
+                    },
+                  ]
+                if (showIcon && lineMountedIcons)
+                  return [
+                    {
+                      index,
+                      radius: appearance.conditionMarkerSize / 2,
+                      badgeAbove,
+                      kind: hasPrecipitation
+                        ? 'badged-condition'
+                        : 'condition',
+                    },
+                  ]
+                return []
+              },
+            )}
+            smoothing={smoothing}
+            lineThickness={lineThickness}
+            markerJoinRounding={markerJoinRounding}
+          />
         )}
       </div>
     </section>

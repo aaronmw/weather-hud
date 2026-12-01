@@ -69,27 +69,38 @@ function straight(a: TrendPoint, b: TrendPoint): TrendSegment {
   return [a, lerp(a, b, 1 / 3), lerp(a, b, 2 / 3), b]
 }
 
+export interface MarkerClearance {
+  rim: number
+  join: number // Extra horizontal distance beyond the rim to the tangent point.
+}
+
+const noMarker: MarkerClearance = { rim: 0, join: 0 }
+
 function steppedSpan(
   a: TrendPoint,
   b: TrendPoint,
-  leftRadius: number,
-  rightRadius: number,
+  startMarker: MarkerClearance,
+  endMarker: MarkerClearance,
   step: number,
   rounding: number,
 ): TrendSegment[] {
   if (a.y === b.y) return [straight(a, b)]
 
-  const left = a.x + leftRadius
-  const right = b.x - rightRadius
+  const rimGap = b.x - a.x - startMarker.rim - endMarker.rim
+  const joins = startMarker.join + endMarker.join
+  // Give both joins their tangent points, sharing the free space when tight.
+  const fit = joins > 0 ? Math.min(1, Math.max(0, rimGap) / joins) : 1
+  const left = a.x + startMarker.rim + startMarker.join * fit
+  const right = b.x - endMarker.rim - endMarker.join * fit
   const gap = Math.max(0, right - left)
-  const middle = gap > 0 ? (left + right) / 2 : (a.x + b.x) / 2
+  const middle = rimGap >= 0 ? (left + right) / 2 : (a.x + b.x) / 2
   const rampWidth = gap * (1 - step)
   const first = { x: middle - rampWidth / 2, y: a.y }
   const last = { x: middle + rampWidth / 2, y: b.y }
   const rise = b.y - a.y
   const rampLength = Math.hypot(rampWidth, rise)
 
-  // Reserve both rims and at most half of the sloping leg for each elbow.
+  // Round the elbows within the space left beyond both marker joins.
   const trim = Math.min((gap * step) / 2, rampLength / 2) * rounding
   const ramp = { x: rampWidth / rampLength, y: rise / rampLength }
   const horizontal = { x: 1, y: 0 }
@@ -128,7 +139,7 @@ function steppedSpan(
 
 export function temperatureSpans(
   points: TrendPoint[],
-  radii: ReadonlyMap<number, number>,
+  clearances: ReadonlyMap<number, MarkerClearance>,
   smoothing: number,
   stepAmount: number,
   cornerRounding: number,
@@ -141,8 +152,8 @@ export function temperatureSpans(
       steppedSpan(
         points[i],
         point,
-        radii.get(i) ?? 0,
-        radii.get(i + 1) ?? 0,
+        clearances.get(i) ?? noMarker,
+        clearances.get(i + 1) ?? noMarker,
         stepAmount / 100,
         cornerRounding / 100,
       ),

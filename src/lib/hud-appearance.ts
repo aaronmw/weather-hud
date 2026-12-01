@@ -19,6 +19,8 @@ export interface HudAppearance {
   sharpIcons: boolean
   trendColorMode: 'solid' | 'temperature'
   trendColorLimit: number
+  projectionFadeDistance: number
+  projectionEndOpacity: number
   connectMarkerColors: boolean
   stepAmount: number
   cornerRounding: number
@@ -54,11 +56,11 @@ export const iconScaleRange = { min: 50, max: 150 } as const
 export const defaultAppearance: HudAppearance = {
   sizeUnit: 'px',
   baseFont: 'B612',
-  fontWeight: 600,
+  fontWeight: 900,
   timeSize: 51.2,
   colonBlinkRate: 1,
-  tempSize: 160,
-  minusSignScale: 100,
+  tempSize: 150,
+  minusSignScale: 50,
   iconCircles: true,
   hourCircles: true,
   tempCircles: false,
@@ -70,8 +72,10 @@ export const defaultAppearance: HudAppearance = {
   rainBadgeSize: 88,
   iconWeight: 'solid',
   sharpIcons: true,
-  trendColorMode: 'solid',
-  trendColorLimit: 30,
+  trendColorMode: 'temperature',
+  trendColorLimit: 20,
+  projectionFadeDistance: 100,
+  projectionEndOpacity: 0,
   connectMarkerColors: false,
   stepAmount: 50,
   cornerRounding: 100,

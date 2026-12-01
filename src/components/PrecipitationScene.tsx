@@ -19,7 +19,7 @@ export const PrecipitationScene = memo(function PrecipitationScene({
   variant,
 }: Props) {
   const snow = kind === 'snow'
-  const count = hourCount * 8
+  const count = hourCount * (snow ? 16 : 8)
   return (
     <div
       className={styles.field}

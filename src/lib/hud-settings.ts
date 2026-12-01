@@ -39,7 +39,7 @@ const defaults = {
   iconPosition: 'marker' as IconPosition,
   hideRepeatedIcons: true,
   lineThickness: 32,
-  markerJoinRounding: 15,
+  markerJoinRounding: 50,
   smoothing: 100,
   textShadow: '0px 5px 20px rgba(0,0,0,0.5)',
 }
@@ -203,6 +203,18 @@ function restore(saved: Record<string, unknown>): Settings {
         d.trendColorLimit,
       ),
       stepAmount: numberIn(a.stepAmount, 0, 100, d.stepAmount),
+      projectionFadeDistance: numberIn(
+        a.projectionFadeDistance,
+        0,
+        100,
+        d.projectionFadeDistance,
+      ),
+      projectionEndOpacity: numberIn(
+        a.projectionEndOpacity,
+        0,
+        100,
+        d.projectionEndOpacity,
+      ),
       cornerRounding: numberIn(a.cornerRounding, 0, 100, d.cornerRounding),
       trendStrokeWidth: numberIn(
         a.trendStrokeWidth,
@@ -332,7 +344,6 @@ function snapshot({ appearance, colors, ...forecast }: Settings) {
 }
 
 export const hudSettingsCopy = {
-  storageKey: 'weather-hud:last-copied-settings:v1',
   defaults: () => snapshot(defaults),
   current: () => {
     readStorage()

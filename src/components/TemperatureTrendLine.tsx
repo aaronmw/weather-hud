@@ -1,7 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useId, useRef, useState } from 'react'
 import type { HudAppearance } from '@/lib/hud-appearance'
 import { colorAlpha, type HudColors } from '@/lib/hud-colors'
-import { markerFillets, type TrendMarker } from '@/lib/marker-fillets'
+import {
+  markerClearance,
+  markerFillets,
+  type TrendMarker,
+} from '@/lib/marker-fillets'
 import {
   cubicCommand,
   temperatureSpans,
@@ -21,6 +25,8 @@ interface TrendLineProps {
   colors: HudColors
   colorMode: HudAppearance['trendColorMode']
   colorLimit: number
+  projectionFadeDistance: number
+  projectionEndOpacity: number
   connectMarkerColors: boolean
   strokeWidth: number
   badgeRadius: number
@@ -38,6 +44,8 @@ export function TemperatureTrendLine({
   colors,
   colorMode,
   colorLimit,
+  projectionFadeDistance,
+  projectionEndOpacity,
   connectMarkerColors,
   strokeWidth,
   points,
@@ -51,12 +59,12 @@ export function TemperatureTrendLine({
   markerJoinRounding,
 }: TrendLineProps) {
   const id = useId()
-  const svg = useRef<SVGSVGElement>(null)
+  const plotRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ width: number; height: number } | null>(
     null,
   )
   useEffect(() => {
-    const plot = svg.current?.parentElement
+    const plot = plotRef.current
     if (!plot) return
     // Use layout pixels, before the burn-in transform scales the whole HUD.
     const observer = new ResizeObserver(([{ contentRect }]) => {
@@ -73,12 +81,15 @@ export function TemperatureTrendLine({
     y: (y * height) / 100,
   }))
   const markers = size ? requestedMarkers : []
-  const radii = new Map(
-    markers.map(({ index, radius }) => [index, radius + strokeWidth]),
+  const clearances = new Map(
+    markers.map(({ index, radius }) => [
+      index,
+      markerClearance(radius, lineThickness, strokeWidth, markerJoinRounding),
+    ]),
   )
   const spans = temperatureSpans(
     pixels,
-    radii,
+    clearances,
     smoothing,
     stepAmount,
     cornerRounding,
@@ -177,9 +188,8 @@ export function TemperatureTrendLine({
     markers,
     byTemperature,
   }
-  return (
+  const graphic = (
     <svg
-      ref={svg}
       className={styles.line}
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
@@ -310,5 +320,45 @@ export function TemperatureTrendLine({
         />
       ))}
     </svg>
+  )
+
+  const lastVisible = pixels.at(-2)
+  let fadeStyle: CSSProperties | undefined
+  if (
+    size &&
+    lastVisible &&
+    projectionFadeDistance > 0 &&
+    projectionEndOpacity < 100
+  ) {
+    // Only the exposed line participates, past any visible disc, join or badge.
+    const projectionStart = Math.max(
+      lastVisible.x,
+      ...markers.map(({ index, kind, radius }) => {
+        const { rim, join } = clearances.get(index)!
+        const badgeRight =
+          kind === 'badged-condition' ? radius * Math.SQRT1_2 + badgeRadius : 0
+        return pixels[index].x + Math.max(rim + join, badgeRight)
+      }),
+    )
+    fadeStyle = {
+      '--projection-start': `${projectionStart}px`,
+      '--fade-distance': projectionFadeDistance / 100,
+      '--end-opacity': projectionEndOpacity / 100,
+    } as CSSProperties
+  }
+  return (
+    <div
+      className={styles.trendLayer}
+      data-projection-fade={fadeStyle ? true : undefined}
+      style={fadeStyle}
+      aria-hidden
+    >
+      <div
+        ref={plotRef}
+        className={styles.plot}
+      >
+        {graphic}
+      </div>
+    </div>
   )
 }

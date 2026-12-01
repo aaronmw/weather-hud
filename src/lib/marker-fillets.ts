@@ -1,4 +1,9 @@
-import { cubicCommand, lerp, type TrendSegment } from './temperature-trend'
+import {
+  cubicCommand,
+  lerp,
+  type MarkerClearance,
+  type TrendSegment,
+} from './temperature-trend'
 
 // Split at the contact so the inside of the patch follows the exact trend.
 function contact(
@@ -106,6 +111,25 @@ export interface TrendMarker {
 // At 100%, the construction circle is two-thirds the radius of the marker.
 export function markerFilletRadius(markerRadius: number, rounding: number) {
   return (markerRadius * rounding) / 150
+}
+
+export function markerClearance(
+  radius: number,
+  lineThickness: number,
+  strokeWidth: number,
+  rounding: number,
+): MarkerClearance {
+  const rim = radius + strokeWidth
+  const halfLine = lineThickness / 2
+  if (!rounding || !halfLine || radius <= halfLine) return { rim, join: 0 }
+
+  // The fillet centre is R + r from the marker centre and h + r from
+  // the centreline. Its horizontal position is the contact on the line.
+  const fillet = markerFilletRadius(radius, rounding)
+  const contactX = Math.sqrt(
+    (radius - halfLine) * (radius + halfLine + 2 * fillet),
+  )
+  return { rim, join: Math.max(0, contactX - rim) }
 }
 
 export function markerFillets(

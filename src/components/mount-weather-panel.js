@@ -263,6 +263,21 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           set: (connectMarkerColors) =>
             model().onAppearanceChange({ connectMarkerColors }),
         },
+        appearanceNumber(
+          'projectionFadeDistance',
+          'Projection fade distance',
+          { min: 0, max: 100 },
+          '%',
+        ),
+        {
+          ...appearanceNumber(
+            'projectionEndOpacity',
+            'Projection end opacity',
+            { min: 0, max: 100 },
+            '%',
+          ),
+          disabled: () => model().projectionFadeDistance === 0,
+        },
         {
           kind: 'number',
           id: 'trend-stroke-width',

@@ -235,6 +235,30 @@
   overflow: visible;
 }
 
+.trendLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.trendLayer[data-projection-fade] {
+  right: calc(0px - var(--burn-in-right-bleed, 0px));
+  --projection-length: max(0px, calc(100% - var(--projection-start)));
+  --fade-start: calc(100% - var(--projection-length) * var(--fade-distance));
+  --projection-mask: linear-gradient(
+    to right,
+    black var(--fade-start),
+    rgba(0, 0, 0, var(--end-opacity)) 100%
+  );
+  -webkit-mask-image: var(--projection-mask);
+  mask-image: var(--projection-mask);
+}
+
+/* Extend the mask to the screen edge while preserving the chart coordinates. */
+.trendLayer[data-projection-fade] > .plot {
+  right: var(--burn-in-right-bleed, 0px);
+}
+
 .icon {
   --ink: var(--hud-icon-foreground-ink);
   --ink-alpha: var(--hud-icon-foreground-alpha);
