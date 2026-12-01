@@ -276,8 +276,6 @@ export function TemperatureCurveChart({
             }
             projectionEndOpacity={appearance.projectionEndOpacity}
             connectMarkerColors={appearance.connectMarkerColors}
-            stepAmount={appearance.stepAmount}
-            cornerRounding={appearance.cornerRounding}
             strokeWidth={appearance.trendStrokeWidth}
             badgeRadius={appearance.rainBadgeSize / 2}
             points={points}

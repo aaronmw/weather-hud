@@ -217,26 +217,10 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           get: () => model().labelPosition,
           set: (value) => model().onLabelPositionChange(value),
         },
-        appearanceNumber(
-          'stepAmount',
-          'Step amount',
-          { min: 0, max: 100 },
-          '%',
-        ),
-        {
-          ...appearanceNumber(
-            'cornerRounding',
-            'Corner rounding',
-            { min: 0, max: 100 },
-            '%',
-          ),
-          disabled: () => model().stepAmount === 0,
-        },
         {
           kind: 'number',
           id: 'smoothing',
           label: 'Line smoothing',
-          disabled: () => model().stepAmount > 0,
           min: 0,
           max: 100,
           step: 1,

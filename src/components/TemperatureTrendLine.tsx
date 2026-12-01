@@ -2,13 +2,13 @@ import { type CSSProperties, useEffect, useId, useRef, useState } from 'react'
 import type { HudAppearance } from '@/lib/hud-appearance'
 import { colorAlpha, type HudColors } from '@/lib/hud-colors'
 import {
-  markerClearance,
+  markerReach,
   markerFillets,
   type TrendMarker,
 } from '@/lib/marker-fillets'
 import {
   cubicCommand,
-  temperatureSpans,
+  temperatureSegments,
   type TemperaturePoint,
 } from '@/lib/temperature-trend'
 import {
@@ -34,8 +34,6 @@ interface TrendLineProps {
   conditionIcons: IconString[]
   markers: TrendMarker[]
   smoothing: number
-  stepAmount: number
-  cornerRounding: number
   lineThickness: number
   markerJoinRounding: number
 }
@@ -53,8 +51,6 @@ export function TemperatureTrendLine({
   markers: requestedMarkers,
   conditionIcons,
   smoothing,
-  stepAmount,
-  cornerRounding,
   lineThickness,
   markerJoinRounding,
 }: TrendLineProps) {
@@ -81,20 +77,7 @@ export function TemperatureTrendLine({
     y: (y * height) / 100,
   }))
   const markers = size ? requestedMarkers : []
-  const clearances = new Map(
-    markers.map(({ index, radius }) => [
-      index,
-      markerClearance(radius, lineThickness, strokeWidth, markerJoinRounding),
-    ]),
-  )
-  const spans = temperatureSpans(
-    pixels,
-    clearances,
-    smoothing,
-    stepAmount,
-    cornerRounding,
-  )
-  const segments = spans.flat()
+  const segments = temperatureSegments(pixels, smoothing)
   const start = pixels[0]
   const line = start
     ? `M ${start.x} ${start.y} ${segments.length ? segments.map(cubicCommand).join(' ') : 'h 0'}`
@@ -126,24 +109,24 @@ export function TemperatureTrendLine({
       (byTemperature ? temperaturePalette(colors) : [colors.trend]).some(
         (c) => colorAlpha(c) < 1,
       ))
-  const joins = markerFillets(
-    spans,
-    markers,
-    lineThickness,
-    markerJoinRounding,
-    stepAmount > 0,
-  )
+  const joins = markerFillets(segments, markers, lineThickness, markerJoinRounding)
   const margin =
     Math.max(lineThickness / 2, ...markers.map(({ radius }) => radius)) +
     strokeWidth +
     (badges.length ? badgeRadius : 0) +
     2
-  const minY = Math.min(0, ...pixels.map((p) => p.y)) - margin
+  // The spline can turn beyond its hourly values. Include its Bézier controls
+  // so the paint and outline masks cover those turns too.
+  const curveYs = [
+    ...pixels.map(({ y }) => y),
+    ...segments.flatMap(([, b, c]) => [b.y, c.y]),
+  ]
+  const minY = Math.min(0, ...curveYs) - margin
   const bounds = {
     x: -margin,
     y: minY,
     width: Math.max(width, ...pixels.map((p) => p.x)) + 2 * margin,
-    height: Math.max(height, ...pixels.map((p) => p.y)) + margin - minY,
+    height: Math.max(height, ...curveYs) + margin - minY,
   }
   const silhouette = (fill: string) => (
     <>
@@ -200,7 +183,7 @@ export function TemperatureTrendLine({
           d={line}
           fill="none"
           strokeLinecap="round"
-          strokeLinejoin={stepAmount > 0 ? 'miter' : 'round'}
+          strokeLinejoin="round"
           vectorEffect={size ? undefined : 'non-scaling-stroke'}
         />
         <path
@@ -334,10 +317,15 @@ export function TemperatureTrendLine({
     const projectionStart = Math.max(
       lastVisible.x,
       ...markers.map(({ index, kind, radius }) => {
-        const { rim, join } = clearances.get(index)!
+        const reach = markerReach(
+          radius,
+          lineThickness,
+          strokeWidth,
+          markerJoinRounding,
+        )
         const badgeRight =
           kind === 'badged-condition' ? radius * Math.SQRT1_2 + badgeRadius : 0
-        return pixels[index].x + Math.max(rim + join, badgeRight)
+        return pixels[index].x + Math.max(reach, badgeRight)
       }),
     )
     fadeStyle = {

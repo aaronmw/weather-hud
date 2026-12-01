@@ -202,7 +202,6 @@ function restore(saved: Record<string, unknown>): Settings {
         trendColorLimitRange.max,
         d.trendColorLimit,
       ),
-      stepAmount: numberIn(a.stepAmount, 0, 100, d.stepAmount),
       projectionFadeDistance: numberIn(
         a.projectionFadeDistance,
         0,
@@ -215,7 +214,6 @@ function restore(saved: Record<string, unknown>): Settings {
         100,
         d.projectionEndOpacity,
       ),
-      cornerRounding: numberIn(a.cornerRounding, 0, 100, d.cornerRounding),
       trendStrokeWidth: numberIn(
         a.trendStrokeWidth,
         0,
@@ -289,7 +287,11 @@ function restore(saved: Record<string, unknown>): Settings {
       100,
       defaults.lineThickness,
     ),
-    smoothing: numberIn(saved.smoothing, 0, 100, defaults.smoothing),
+    // Stepped forecasts ignored the stored smoothing slider.
+    smoothing:
+      typeof a.stepAmount === 'number' && a.stepAmount > 0
+        ? defaults.smoothing
+        : numberIn(saved.smoothing, 0, 100, defaults.smoothing),
     markerJoinRounding: numberIn(
       saved.markerJoinRounding,
       0,

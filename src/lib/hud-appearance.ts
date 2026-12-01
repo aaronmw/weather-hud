@@ -22,8 +22,6 @@ export interface HudAppearance {
   projectionFadeDistance: number
   projectionEndOpacity: number
   connectMarkerColors: boolean
-  stepAmount: number
-  cornerRounding: number
   trendStrokeWidth: number
   loadingIntervalMs: number
   loadingCrossfadeMs: number
@@ -73,12 +71,10 @@ export const defaultAppearance: HudAppearance = {
   iconWeight: 'solid',
   sharpIcons: true,
   trendColorMode: 'temperature',
-  trendColorLimit: 20,
+  trendColorLimit: 15,
   projectionFadeDistance: 100,
   projectionEndOpacity: 0,
   connectMarkerColors: false,
-  stepAmount: 50,
-  cornerRounding: 100,
   trendStrokeWidth: 0,
   loadingIntervalMs: 200,
   loadingCrossfadeMs: 50,
