@@ -2,7 +2,6 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  container-type: size;
   color: var(--hud-rain);
 }
 
@@ -10,42 +9,44 @@
   color: var(--hud-snow);
 }
 
+.sheet {
+  position: absolute;
+  inset: -50% -0.6vh 0;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+
+.band {
+  position: relative;
+}
+
 .particle {
   position: absolute;
   line-height: 1;
-  top: var(--rest-y);
-}
-
-.glyph {
-  display: block;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .field[data-animated] .particle {
-    top: -1.5em;
-    animation: fall var(--fall-time) linear var(--fall-delay) infinite;
+  .field[data-animated] .sheet {
+    animation: rainfall 2s linear infinite;
   }
 
-  .field[data-animated][data-kind='snow'] .glyph {
-    animation: sway var(--sway-time) ease-in-out var(--fall-delay) infinite alternate;
+  .field[data-animated][data-kind='snow'] .sheet {
+    animation: snowfall 5s linear infinite;
   }
 }
 
-@keyframes fall {
-  from {
-    transform: translateY(0);
-  }
+/* A third of the sheet is exactly one band, so the loop closes in place. */
+@keyframes rainfall {
   to {
-    transform: translateY(calc(115vh + 2em));
-    transform: translateY(calc(100cqh + 2em));
+    transform: translateY(33.333333%);
   }
 }
 
-@keyframes sway {
-  from {
-    transform: translateX(-0.9em) rotate(-18deg);
+@keyframes snowfall {
+  50% {
+    transform: translate(0.6vh, 16.666667%);
   }
   to {
-    transform: translateX(0.9em) rotate(18deg);
+    transform: translate(0, 33.333333%);
   }
 }
