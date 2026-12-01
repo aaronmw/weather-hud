@@ -170,8 +170,8 @@ export function markerFillets(
           ? branch.length
           : Math.abs(segmentOffset((neighbor + index) / 2) - start)
       if (!extent) continue
-      // On a step, both sides of the marker must meet the same horizontal
-      // leg. Searching past its elbow can fill the wedge down to the ramp.
+      // Both sides of a stepped join meet the leg leaving the marker.
+      // Searching past its elbow can fill the wedge down to the ramp.
       const joinExtent = stepped ? Math.min(1, extent) : extent
       for (const side of [-1, 1]) {
         paths.push(

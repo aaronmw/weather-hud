@@ -93,6 +93,11 @@ function steppedSpan(
   const left = a.x + startMarker.rim + startMarker.join * fit
   const right = b.x - endMarker.rim - endMarker.join * fit
   const gap = Math.max(0, right - left)
+  const smallerRim = Math.min(startMarker.rim, endMarker.rim)
+  // A step squeezed between two discs reads as a notch. Use the direct
+  // connector until the free run exceeds half the smaller marker's radius.
+  if (smallerRim > 0 && gap <= smallerRim / 2) return [straight(a, b)]
+
   const middle = rimGap >= 0 ? (left + right) / 2 : (a.x + b.x) / 2
   const rampWidth = gap * (1 - step)
   const first = { x: middle - rampWidth / 2, y: a.y }
@@ -126,7 +131,7 @@ function steppedSpan(
 
   const enter = elbow(first, horizontal, ramp)
   const exit = elbow(last, ramp, horizontal)
-  return [
+  const segments = [
     straight(a, enter[0]),
     enter,
     straight(enter[3], exit[0]),
@@ -135,6 +140,24 @@ function steppedSpan(
   ].filter(
     ([start, , , end]) => Math.hypot(end.x - start.x, end.y - start.y) > 1e-7,
   )
+  if (gap >= smallerRim) return segments
+
+  // Between half a radius and a full radius, ease the control points from
+  // the centre-to-centre diagonal to the selected step. This preserves the
+  // tangent at each rounded elbow as the available room changes.
+  const t = (2 * gap) / smallerRim - 1
+  const weight = t * t * (3 - 2 * t)
+  function blend(point: TrendPoint): TrendPoint {
+    const fraction = (point.x - a.x) / (b.x - a.x)
+    const diagonalY = a.y + fraction * rise
+    return { x: point.x, y: diagonalY + weight * (point.y - diagonalY) }
+  }
+  return segments.map(([p0, p1, p2, p3]) => [
+    blend(p0),
+    blend(p1),
+    blend(p2),
+    blend(p3),
+  ])
 }
 
 export function temperatureSpans(
@@ -144,18 +167,27 @@ export function temperatureSpans(
   stepAmount: number,
   cornerRounding: number,
 ): TrendSegment[][] {
-  if (!stepAmount)
-    return temperatureSegments(points, smoothing).map((curve) => [curve])
-  return points
-    .slice(1)
-    .map((point, i) =>
-      steppedSpan(
-        points[i],
-        point,
-        clearances.get(i) ?? noMarker,
-        clearances.get(i + 1) ?? noMarker,
-        stepAmount / 100,
-        cornerRounding / 100,
-      ),
+  function continuesThrough(i: number) {
+    const before = points[i - 1]
+    const after = points[i + 1]
+    if (!before || !after || clearances.has(i)) return false
+    const y = points[i].y
+    return (y - before.y) * (after.y - y) > 0
+  }
+
+  const curves = temperatureSegments(points, stepAmount ? 100 : smoothing)
+  return curves.map((curve, i) => {
+    // Share a tangent across an unmarked hour in a steady climb or fall.
+    // Flattening either side would introduce a pause in the middle of the run.
+    if (!stepAmount || continuesThrough(i) || continuesThrough(i + 1))
+      return [curve]
+    return steppedSpan(
+      curve[0],
+      curve[3],
+      clearances.get(i) ?? noMarker,
+      clearances.get(i + 1) ?? noMarker,
+      stepAmount / 100,
+      cornerRounding / 100,
     )
+  })
 }
