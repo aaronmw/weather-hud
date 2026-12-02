@@ -241,12 +241,10 @@ const SCENE_LAYERS = {
   },
   snow: {
     id: 'snow',
-    renderElement: (animated, hourCount, variant) => (
+    renderElement: (animated) => (
       <PrecipitationScene
         kind="snow"
         animated={animated}
-        hourCount={hourCount}
-        variant={variant}
       />
     ),
   },
@@ -346,6 +344,7 @@ export function ForecastScenes({
   return (
     <div
       className={styles.scenes}
+      data-tinted-snow={colors.snow !== '#ffffff' || undefined}
       aria-hidden
       style={{
         gridTemplateColumns: `var(--bleed-x) repeat(${hours.length || 1}, minmax(0, 1fr)) var(--bleed-x)`,

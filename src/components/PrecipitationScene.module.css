@@ -5,13 +5,24 @@
   color: var(--hud-rain);
 }
 
-.field[data-kind='snow'] {
-  color: var(--hud-snow);
-}
-
 .sheet {
   position: absolute;
   inset: -50% -0.6vh 0;
+}
+
+/* One tile per half-sky of travel. Its alpha carries the baked flake detail. */
+.field[data-kind='snow'] .sheet {
+  background: url('/snowfall.png') 0 0 / auto 33.333333% repeat;
+}
+
+[data-tinted-snow] .field[data-kind='snow'] .sheet {
+  background-image: none;
+  background-color: var(--hud-snow);
+  -webkit-mask: url('/snowfall.png') 0 0 / auto 33.333333% repeat;
+  mask: url('/snowfall.png') 0 0 / auto 33.333333% repeat;
+}
+
+.field[data-kind='rain'] .sheet {
   display: grid;
   grid-template-rows: repeat(3, minmax(0, 1fr));
 }
