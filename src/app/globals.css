@@ -105,9 +105,18 @@ body {
 }
 
 @keyframes weather-cloud-drift {
-  0% {
-    opacity: 0;
+  from {
     transform: translate3d(-100%, 0, 0);
+  }
+
+  to {
+    transform: translate3d(100cqw, 0, 0);
+  }
+}
+
+@keyframes weather-cloud-opacity {
+  0%, 100% {
+    opacity: 0;
   }
 
   10% {
@@ -116,11 +125,6 @@ body {
 
   90% {
     opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate3d(100cqw, 0, 0);
   }
 }
 
@@ -167,7 +171,9 @@ body {
 }
 
 @utility weather-cloud-drift {
-  animation: weather-cloud-drift 150s linear infinite;
+  animation:
+    weather-cloud-drift 150s steps(var(--cloud-drift-steps, 4500), end) infinite,
+    weather-cloud-opacity 150s steps(var(--cloud-fade-steps, 450), end) infinite;
   will-change: transform, opacity;
 }
 

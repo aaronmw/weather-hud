@@ -30,7 +30,7 @@ import {
   randomizeForecast,
   type ForecastEdit,
 } from '@/lib/forecast-preview'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties } from 'react'
 
 const DevPanel =
@@ -95,8 +95,18 @@ function logFetchedWeatherData(d: WeatherData): void {
   console.table(rows)
 }
 
-function areWeatherAnimationsEnabled(search: string): boolean {
-  return new URLSearchParams(search).get('animated') !== 'false'
+function subscribeToSearch(notify: () => void) {
+  window.addEventListener('popstate', notify)
+  return () => window.removeEventListener('popstate', notify)
+}
+
+function weatherMotion(search: string) {
+  const params = new URLSearchParams(search)
+  const fps = Number(params.get('fps'))
+  return {
+    animated: params.get('animated') !== 'false',
+    fps: Number.isInteger(fps) && fps >= 1 && fps <= 120 ? fps : 30,
+  }
 }
 
 export default function Home() {
@@ -104,11 +114,14 @@ export default function Home() {
   const [refreshFailed, setRefreshFailed] = useState(false)
   const [lastSyncTime, setLastSyncTime] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
-  const [weatherAnimationsEnabled, setWeatherAnimationsEnabled] = useState(
-    () =>
-      typeof window === 'undefined'
-        ? true
-        : areWeatherAnimationsEnabled(window.location.search),
+  const search = useSyncExternalStore(
+    subscribeToSearch,
+    () => window.location.search,
+    () => '',
+  )
+  const { animated: weatherAnimationsEnabled, fps } = useMemo(
+    () => weatherMotion(search),
+    [search],
   )
 
   useEffect(() => {
@@ -143,18 +156,6 @@ export default function Home() {
     return () => clearInterval(id)
   }, [lastSyncTime])
 
-  useEffect(() => {
-    const syncWeatherAnimationsEnabled = () => {
-      setWeatherAnimationsEnabled(
-        areWeatherAnimationsEnabled(window.location.search),
-      )
-    }
-
-    window.addEventListener('popstate', syncWeatherAnimationsEnabled)
-    return () =>
-      window.removeEventListener('popstate', syncWeatherAnimationsEnabled)
-  }, [])
-
   const settings = useHudSettings()
   const currentHour = utcHourStart(now)
   const slots = useMemo(
@@ -188,6 +189,10 @@ export default function Home() {
         [`--hud-${foreground}-alpha`, colorAlpha(colors[foreground])],
       ]),
     ),
+    '--cloud-drift-steps': 150 * fps,
+    '--cloud-fade-steps': 15 * fps,
+    '--rain-steps': 2 * fps,
+    '--snow-half-steps': Math.round(2.5 * fps),
     '--hud-text-shadow': textShadow,
     fontWeight: appearance.fontWeight,
     fontFamily:
