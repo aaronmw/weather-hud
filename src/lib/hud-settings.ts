@@ -37,7 +37,7 @@ const defaults = {
   conditionCodeOverrides: Array<string | null>(hours).fill(null),
   labelPosition: 'below' as LabelPosition,
   iconPosition: 'marker' as IconPosition,
-  hideRepeatedIcons: true,
+  hideRepeatedIcons: false,
   lineThickness: 32,
   markerJoinRounding: 50,
   smoothing: 100,
