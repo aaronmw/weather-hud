@@ -258,13 +258,16 @@ export function getConditionPresentation(
     )
   if (isWintry) {
     const isMixed = /\b(freezing|sleet|ice pellets?|hail|rain)\b/.test(text)
+    const precipitation = fallingPrecipitation(text)
     return {
       icon: isMixed ? 'cloud-sleet' : 'cloud-snow',
       hasClouds: true,
       usesDayCloudySky: true,
       showsLensFlare: false,
       showsStormSky: false,
-      ...fallingPrecipitation(text),
+      showsRain: precipitation.showsRain,
+      // A snow-cloud condition includes flurries even when they're only forecast as possible.
+      showsSnow: !isMixed || precipitation.showsSnow,
       showsLightning: false,
     }
   }
