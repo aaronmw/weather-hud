@@ -201,6 +201,23 @@ function fallingPrecipitation(text: string) {
   return { showsRain, showsSnow }
 }
 
+function isRainSnowMix(text: string) {
+  return (
+    /\b(sleet|wintry mix|mixed precipitation)\b/i.test(text) ||
+    (/\b(snow\w*|flurr\w*)\b/i.test(text) &&
+      /\b(rain\w*|drizzl\w*)\b/i.test(text)) ||
+    /\b(showers? (?:or|and) flurries|flurries (?:or|and) showers?)\b/i.test(text)
+  )
+}
+
+export function getPopIcon(
+  condition: string,
+  temperature: number,
+): WeatherIconName {
+  if (isRainSnowMix(condition)) return 'snowflake-droplets'
+  return temperature <= 0 ? 'snowflake' : 'droplet'
+}
+
 export function getConditionPresentation(
   code: string,
   condition = '',
@@ -256,8 +273,10 @@ export function getConditionPresentation(
     /\b(freezing|snow\w*|flurr\w*|blizzard|sleet|ice pellets?|hail)\b/.test(
       text,
     )
-  if (isWintry) {
-    const isMixed = /\b(freezing|sleet|ice pellets?|hail|rain)\b/.test(text)
+  const rainSnowMix = isRainSnowMix(text)
+  if (isWintry || rainSnowMix) {
+    const isMixed =
+      rainSnowMix || /\b(freezing|ice pellets?|hail|rain)\b/.test(text)
     const precipitation = fallingPrecipitation(text)
     return {
       icon: isMixed ? 'cloud-sleet' : 'cloud-snow',

@@ -6,7 +6,7 @@ import type { HudAppearance } from '@/lib/hud-appearance'
 import type { HudColorKey, HudColors } from '@/lib/hud-colors'
 import type { IconPosition, LabelPosition } from './TemperatureCurveChart'
 import { googleFontStylesheet } from './google-font-picker'
-import { mountWeatherPanel } from './mount-weather-panel'
+import { getPanelLauncherProps, mountWeatherPanel } from './mount-weather-panel'
 
 import type {
   ForecastSlot,
@@ -102,15 +102,13 @@ export function DevPanel(props: DevPanelProps) {
         />
       )}
       <button
-        type="button"
+        {...getPanelLauncherProps('weather-dev-panel', 'Dev panel')}
         ref={trigger}
-        aria-label="Dev panel"
-        popoverTarget="weather-dev-panel"
         className="border-foreground/30 bg-background/80 fixed right-2 bottom-2 z-50 grid size-10 place-items-center rounded-full border opacity-60 hover:opacity-100"
       >
         <Icon
           name="gear"
-          className="text-sm"
+          className="grid place-items-center text-sm/none"
         />
       </button>
       <div

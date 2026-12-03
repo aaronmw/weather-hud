@@ -172,8 +172,8 @@ body {
 
 @utility weather-cloud-drift {
   animation:
-    weather-cloud-drift 150s steps(var(--cloud-drift-steps, 4500), end) infinite,
-    weather-cloud-opacity 150s steps(var(--cloud-fade-steps, 450), end) infinite;
+    weather-cloud-drift 150s steps(var(--cloud-drift-steps, 2250), end) infinite,
+    weather-cloud-opacity 150s steps(var(--cloud-fade-steps, 225), end) infinite;
   will-change: transform, opacity;
 }
 

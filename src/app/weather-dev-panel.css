@@ -1,9 +1,14 @@
-/* Keep the popover bounds and its scroll owner in the layout stylesheet
-   so they apply even while Fast Refresh replaces the panel module. */
+/* Keep the launcher's default bounds available during Fast Refresh. */
 #weather-dev-panel {
   --panel-bottom: 3.5rem;
   --panel-max-height: min(82vh, calc(100vh - var(--panel-bottom) - 0.5rem));
+}
+
+#weather-dev-panel:not([data-dp-detached]) {
   bottom: var(--panel-bottom);
+}
+
+#weather-dev-panel:not([data-dp-detached], [data-dp-sized]) {
   max-height: var(--panel-max-height);
 }
 
@@ -13,7 +18,7 @@
   }
 }
 
-#weather-dev-panel > .dp-panel {
+#weather-dev-panel:not([data-dp-detached], [data-dp-sized]) > .dp-panel {
   max-height: calc(var(--panel-max-height) - 2px);
 }
 

@@ -25,6 +25,7 @@ export interface HudAppearance {
   trendStrokeWidth: number
   loadingIntervalMs: number
   loadingCrossfadeMs: number
+  fps: number
   seamBlend: number
 }
 
@@ -45,6 +46,15 @@ export const maxMarkerJoinRounding = 150
 export const maxTrendStrokeWidth = 100
 export const trendColorLimitRange = { min: 10, max: 40 } as const
 export const maxSeamBlend = 200
+export const weatherFpsRange = { min: 1, max: 120 } as const
+export function isWeatherFps(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= weatherFpsRange.min &&
+    value <= weatherFpsRange.max
+  )
+}
 export const conditionMarkerSizeRange = {
   min: 1,
   max: hudSizeRange.max * 2,
@@ -78,5 +88,6 @@ export const defaultAppearance: HudAppearance = {
   trendStrokeWidth: 0,
   loadingIntervalMs: 200,
   loadingCrossfadeMs: 50,
+  fps: 15,
   seamBlend: 150,
 }

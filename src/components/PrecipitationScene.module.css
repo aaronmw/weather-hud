@@ -38,11 +38,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .field[data-animated] .sheet {
-    animation: rainfall 2s steps(var(--rain-steps, 60), end) infinite;
+    animation: rainfall 2s steps(var(--rain-steps, 30), end) infinite;
   }
 
   .field[data-animated][data-kind='snow'] .sheet {
-    animation: snowfall 5s steps(var(--snow-half-steps, 75), end) infinite;
+    animation: snowfall 5s steps(var(--snow-half-steps, 38), end) infinite;
   }
 }
 

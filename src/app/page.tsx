@@ -13,10 +13,11 @@ import {
 import {
   currentHourPop,
   describeIconCode,
+  forecastAtHour,
   utcHourStart,
   type WeatherData,
 } from '@/lib/ec-weather'
-import { defaultAppearance } from '@/lib/hud-appearance'
+import { defaultAppearance, isWeatherFps } from '@/lib/hud-appearance'
 import {
   colorAlpha,
   hudColorKeys,
@@ -105,12 +106,12 @@ function weatherMotion(search: string) {
   const fps = Number(params.get('fps'))
   return {
     animated: params.get('animated') !== 'false',
-    fps: Number.isInteger(fps) && fps >= 1 && fps <= 120 ? fps : 30,
+    fps: isWeatherFps(fps) ? fps : undefined,
   }
 }
 
 export default function Home() {
-  const [data, setData] = useState<WeatherData | null>(null)
+  const [snapshot, setSnapshot] = useState<WeatherData | null>(null)
   const [refreshFailed, setRefreshFailed] = useState(false)
   const [lastSyncTime, setLastSyncTime] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -119,7 +120,7 @@ export default function Home() {
     () => window.location.search,
     () => '',
   )
-  const { animated: weatherAnimationsEnabled, fps } = useMemo(
+  const { animated: weatherAnimationsEnabled, fps: urlFps } = useMemo(
     () => weatherMotion(search),
     [search],
   )
@@ -127,26 +128,47 @@ export default function Home() {
   useEffect(() => {
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
+    let nextRefreshAt = 0
     async function refresh() {
-      let nextRefresh = REFRESH_INTERVAL_MS
+      clearTimeout(timer)
+      nextRefreshAt = Infinity
+      const started = Date.now()
       try {
         const weather = await fetchWeather(controller.signal)
         if (controller.signal.aborted) return
         logFetchedWeatherData(weather)
-        setData(weather)
+        const received = Date.now()
+        setNow(received)
+        setSnapshot(weather)
         setRefreshFailed(false)
-        setLastSyncTime(Date.now())
+        setLastSyncTime(received)
+        nextRefreshAt = Math.min(
+          started + REFRESH_INTERVAL_MS,
+          utcHourStart(started) + 3_600_000,
+        )
       } catch {
         if (controller.signal.aborted) return
         setRefreshFailed(true)
-        nextRefresh = 60_000
+        nextRefreshAt = Date.now() + 60_000
       }
-      timer = setTimeout(refresh, nextRefresh)
+      timer = setTimeout(refresh, Math.max(0, nextRefreshAt - Date.now()))
     }
+    function resume() {
+      if (document.visibilityState === 'hidden') return
+      const time = Date.now()
+      setNow(time)
+      if (time >= nextRefreshAt) void refresh()
+    }
+    document.addEventListener('visibilitychange', resume)
+    window.addEventListener('pageshow', resume)
+    window.addEventListener('focus', resume)
     void refresh()
     return () => {
       controller.abort()
       clearTimeout(timer)
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('pageshow', resume)
+      window.removeEventListener('focus', resume)
     }
   }, [])
 
@@ -158,6 +180,10 @@ export default function Home() {
 
   const settings = useHudSettings()
   const currentHour = utcHourStart(now)
+  const data = useMemo(
+    () => snapshot && forecastAtHour(snapshot, currentHour),
+    [snapshot, currentHour],
+  )
   const slots = useMemo(
     () => forecastSlots(data, settings, currentHour),
     [data, settings, currentHour],
@@ -175,6 +201,7 @@ export default function Home() {
     appearance,
     colors: colorOverrides,
   } = settings
+  const fps = urlFps ?? appearance.fps
   const colors = useMemo(
     () => resolveHudColors(colorOverrides, appearance),
     [colorOverrides, appearance],
@@ -208,17 +235,27 @@ export default function Home() {
   const devPanel = DevPanel ? (
     <DevPanel
       {...appearance}
+      fps={fps}
       colors={colors}
       onColorChange={(key, value) =>
         updateHudSettings((prev) => ({
           colors: { ...prev.colors, [key]: value },
         }))
       }
-      onAppearanceChange={(patch) =>
+      onAppearanceChange={(patch) => {
+        if (patch.fps !== undefined) {
+          if (!isWeatherFps(patch.fps)) return
+          const url = new URL(window.location.href)
+          if (url.searchParams.has('fps')) {
+            // Hand control back to the saved slider value on the first edit.
+            url.searchParams.delete('fps')
+            window.history.replaceState(window.history.state, '', url)
+          }
+        }
         updateHudSettings((prev) => ({
           appearance: { ...prev.appearance, ...patch },
         }))
-      }
+      }}
       canRandomize={data != null}
       onRandomizeForecast={() =>
         data &&

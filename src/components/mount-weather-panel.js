@@ -12,11 +12,14 @@ import {
   loadingCrossfadeRange,
   maxMarkerJoinRounding,
   maxSeamBlend,
+  weatherFpsRange,
   maxTrendStrokeWidth,
   trendColorLimitRange,
 } from '@/lib/hud-appearance'
 import { hudColorKeys, hudColorTokens, markerPalettes } from '@/lib/hud-colors'
 import { mountGoogleFontPicker } from './google-font-picker'
+
+export { getPanelLauncherProps } from '@aaronmw/dev-panel'
 
 /**
  * @param {HTMLElement} root
@@ -53,18 +56,81 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
       kind: 'group',
       id: 'markers',
       label: 'Markers',
-      fields: markerPalettes.map(({ toggle, label }) => ({
-        kind: 'toggle',
-        id: toggle,
-        label,
-        get: () => model()[toggle],
-        set: (value) => model().onAppearanceChange({ [toggle]: value }),
-      })),
+      fields: [
+        ...markerPalettes.map(({ toggle, label }) => ({
+          kind: 'toggle',
+          id: toggle,
+          label,
+          get: () => model()[toggle],
+          set: (value) => model().onAppearanceChange({ [toggle]: value }),
+        })),
+        {
+          kind: 'toggle',
+          id: 'hide-repeats',
+          label: 'Don’t repeat condition icons',
+          get: () => model().hideRepeatedIcons,
+          set: (value) => model().onHideRepeatedIconsChange(value),
+        },
+        {
+          kind: 'choice',
+          id: 'icon-position',
+          label: 'Icon position',
+          choices: [
+            { value: 'bottom', label: 'Bottom row' },
+            { value: 'opposite', label: 'Opposite temperatures' },
+            { value: 'marker', label: 'On the trend line' },
+          ],
+          get: () => model().iconPosition,
+          set: (value) => model().onIconPositionChange(value),
+        },
+        appearanceNumber(
+          'conditionMarkerSize',
+          'Condition marker size',
+          conditionMarkerSizeRange,
+        ),
+        appearanceNumber(
+          'conditionIconScale',
+          'Condition icon scale',
+          iconScaleRange,
+          '%',
+        ),
+        {
+          kind: 'choice',
+          id: 'icon-weight',
+          label: 'Icon weight',
+          choices: [
+            { value: 'thin', label: 'Thin' },
+            { value: 'light', label: 'Light' },
+            { value: 'regular', label: 'Regular' },
+            { value: 'solid', label: 'Solid' },
+          ],
+          get: () => model().iconWeight,
+          set: (iconWeight) => model().onAppearanceChange({ iconWeight }),
+        },
+        {
+          kind: 'toggle',
+          id: 'sharp-icons',
+          label: 'Sharp icons',
+          get: () => model().sharpIcons,
+          set: (sharpIcons) => model().onAppearanceChange({ sharpIcons }),
+        },
+        {
+          kind: 'number',
+          id: 'marker-join-rounding',
+          label: 'Marker join rounding',
+          min: 0,
+          max: maxMarkerJoinRounding,
+          step: 1,
+          unit: '%',
+          get: () => model().markerJoinRounding,
+          set: (value) => model().onMarkerJoinRoundingChange(value),
+        },
+      ],
     },
     {
       kind: 'group',
       id: 'raindrops',
-      label: 'POP',
+      label: 'POP markers and badges',
       fields: [
         appearanceNumber('rainMarkerSize', 'POP marker size'),
         appearanceNumber(
@@ -85,7 +151,7 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
     {
       kind: 'group',
       id: 'appearance',
-      label: 'Appearance',
+      label: 'Typography',
       fields: [
         {
           kind: 'custom',
@@ -118,87 +184,31 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           { min: 0, max: 200 },
           '%',
         ),
-        appearanceNumber(
-          'conditionMarkerSize',
-          'Condition marker size',
-          conditionMarkerSizeRange,
-        ),
-        appearanceNumber(
-          'conditionIconScale',
-          'Condition icon scale',
-          iconScaleRange,
-          '%',
-        ),
         {
-          kind: 'choice',
-          id: 'icon-weight',
-          label: 'Icon weight',
-          choices: [
-            { value: 'thin', label: 'Thin' },
-            { value: 'light', label: 'Light' },
-            { value: 'regular', label: 'Regular' },
-            { value: 'solid', label: 'Solid' },
-          ],
-          get: () => model().iconWeight,
-          set: (iconWeight) => model().onAppearanceChange({ iconWeight }),
+          kind: 'custom',
+          id: 'shadow',
+          label: 'Text shadow',
+          mount(host, signal) {
+            const label = host.ownerDocument.createElement('label')
+            label.className = 'dp-row'
+            const input = host.ownerDocument.createElement('input')
+            input.type = 'text'
+            input.spellcheck = false
+            input.value = model().textShadow
+            label.append('Text shadow', input)
+            host.append(label)
+            input.addEventListener(
+              'input',
+              () => model().onTextShadowChange(input.value),
+              { signal },
+            )
+            return {
+              refresh(except) {
+                if (input !== except) input.value = model().textShadow
+              },
+            }
+          },
         },
-        {
-          kind: 'toggle',
-          id: 'sharp-icons',
-          label: 'Sharp icons',
-          get: () => model().sharpIcons,
-          set: (sharpIcons) => model().onAppearanceChange({ sharpIcons }),
-        },
-      ],
-    },
-    {
-      kind: 'group',
-      id: 'loading',
-      label: 'Loading marker',
-      fields: [
-        appearanceNumber(
-          'loadingIntervalMs',
-          'Icon interval',
-          loadingIntervalRange,
-          'ms',
-          50,
-        ),
-        appearanceNumber(
-          'loadingCrossfadeMs',
-          'Crossfade duration',
-          loadingCrossfadeRange,
-          'ms',
-          50,
-        ),
-      ],
-    },
-    {
-      kind: 'group',
-      id: 'colors',
-      label: 'Colours',
-      fields: [
-        {
-          kind: 'choice',
-          id: 'trend-color-mode',
-          label: 'Line colour',
-          choices: [
-            { value: 'solid', label: 'Solid' },
-            { value: 'temperature', label: 'By temperature' },
-          ],
-          get: () => model().trendColorMode,
-          set: (trendColorMode) =>
-            model().onAppearanceChange({ trendColorMode }),
-        },
-        {
-          ...appearanceNumber(
-            'trendColorLimit',
-            'Temperature limit (±)',
-            trendColorLimitRange,
-            '°C',
-          ),
-          disabled: () => model().trendColorMode !== 'temperature',
-        },
-        ...hudColorKeys.map(colorField),
       ],
     },
     {
@@ -239,14 +249,6 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           get: () => model().lineThickness,
           set: (value) => model().onLineThicknessChange(value),
         },
-        {
-          kind: 'toggle',
-          id: 'connect-marker-colors',
-          label: 'Connect marker colours',
-          get: () => model().connectMarkerColors,
-          set: (connectMarkerColors) =>
-            model().onAppearanceChange({ connectMarkerColors }),
-        },
         appearanceNumber(
           'projectionFadeDistance',
           'Projection fade distance',
@@ -279,8 +281,9 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
     {
       kind: 'group',
       id: 'conditions',
-      label: 'Conditions',
+      label: 'Weather background',
       fields: [
+        appearanceNumber('fps', 'Animation FPS', weatherFpsRange, 'fps'),
         {
           kind: 'number',
           id: 'seam-blend',
@@ -292,69 +295,70 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           get: () => model().seamBlend,
           set: (seamBlend) => model().onAppearanceChange({ seamBlend }),
         },
-        {
-          kind: 'choice',
-          id: 'icon-position',
-          label: 'Icon position',
-          choices: [
-            { value: 'bottom', label: 'Bottom row' },
-            { value: 'opposite', label: 'Opposite temperatures' },
-            { value: 'marker', label: 'On the trend line' },
-          ],
-          get: () => model().iconPosition,
-          set: (value) => model().onIconPositionChange(value),
-        },
-        {
-          kind: 'number',
-          id: 'marker-join-rounding',
-          label: 'Marker join rounding',
-          min: 0,
-          max: maxMarkerJoinRounding,
-          step: 1,
-          unit: '%',
-          get: () => model().markerJoinRounding,
-          set: (value) => model().onMarkerJoinRoundingChange(value),
-        },
-        {
-          kind: 'toggle',
-          id: 'hide-repeats',
-          label: 'Don’t repeat condition icons',
-          get: () => model().hideRepeatedIcons,
-          set: (value) => model().onHideRepeatedIconsChange(value),
-        },
+      ],
+    },
+    {
+      kind: 'group',
+      id: 'loading',
+      label: 'Loading marker',
+      fields: [
+        appearanceNumber(
+          'loadingIntervalMs',
+          'Icon interval',
+          loadingIntervalRange,
+          'ms',
+          50,
+        ),
+        appearanceNumber(
+          'loadingCrossfadeMs',
+          'Crossfade duration',
+          loadingCrossfadeRange,
+          'ms',
+          50,
+        ),
       ],
     },
     {
       kind: 'group',
       id: 'preview',
       label: 'Forecast preview',
+      fields: forecastPreviewFields(model),
+    },
+    {
+      kind: 'group',
+      id: 'colors',
+      label: 'Colours',
       fields: [
-        ...forecastPreviewFields(model),
         {
-          kind: 'custom',
-          id: 'shadow',
-          label: 'Text shadow',
-          mount(host, signal) {
-            const label = host.ownerDocument.createElement('label')
-            label.className = 'dp-row'
-            const input = host.ownerDocument.createElement('input')
-            input.type = 'text'
-            input.spellcheck = false
-            input.value = model().textShadow
-            label.append('Text shadow', input)
-            host.append(label)
-            input.addEventListener(
-              'input',
-              () => model().onTextShadowChange(input.value),
-              { signal },
-            )
-            return {
-              refresh(except) {
-                if (input !== except) input.value = model().textShadow
-              },
-            }
-          },
+          kind: 'choice',
+          id: 'trend-color-mode',
+          label: 'Line colour',
+          choices: [
+            { value: 'solid', label: 'Solid' },
+            { value: 'temperature', label: 'By temperature' },
+          ],
+          get: () => model().trendColorMode,
+          set: (trendColorMode) =>
+            model().onAppearanceChange({ trendColorMode }),
         },
+        {
+          ...appearanceNumber(
+            'trendColorLimit',
+            'Temperature limit (±)',
+            trendColorLimitRange,
+            '°C',
+          ),
+          disabled: () => model().trendColorMode !== 'temperature',
+        },
+        {
+          kind: 'toggle',
+          id: 'connect-marker-colors',
+          label: 'Connect marker colours',
+          get: () => model().connectMarkerColors,
+          set: (connectMarkerColors) =>
+            model().onAppearanceChange({ connectMarkerColors }),
+        },
+        ...hudColorKeys.map(colorField),
       ],
     },
   ]

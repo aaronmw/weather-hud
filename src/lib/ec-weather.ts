@@ -65,6 +65,26 @@ export function currentHourPop(
   )
 }
 
+// The clock keeps advancing when a cached response outlives its forecast hours.
+export function forecastAtHour(
+  data: WeatherData,
+  hourStart: number,
+): WeatherData {
+  const hourlyForecast = data.hourlyForecast.filter(
+    (row) => new Date(row.utc).getTime() >= hourStart + hourMs,
+  )
+  if (hourlyForecast.length === data.hourlyForecast.length) return data
+  return {
+    ...data,
+    currentHourForecast: {
+      utc: new Date(hourStart),
+      pop: currentHourPop(data, hourStart),
+    },
+    hourlyForecast,
+    trendLookaheadTemp: undefined,
+  }
+}
+
 function num(s: string | undefined): number | null {
   if (s === undefined || s === '') return null
   const n = parseFloat(s)
@@ -420,7 +440,9 @@ export async function fetchWeather(
     })
   }
 
-  const futureHours = parsedHourlies.filter((hour) => hour.utc.getTime() > now)
+  const futureHours = parsedHourlies
+    .filter((hour) => hour.utc.getTime() > now)
+    .sort((a, b) => a.utc.getTime() - b.utc.getTime())
   const hourlyForecast = futureHours.slice(0, NUM_FORECASTED_HOURS)
   const lastShown = hourlyForecast[NUM_FORECASTED_HOURS - 1]
   const following = futureHours[NUM_FORECASTED_HOURS]

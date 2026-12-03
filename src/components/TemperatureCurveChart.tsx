@@ -5,7 +5,7 @@ import { AirQualityBadge } from './AirQualityBadge'
 import { ForecastScenes } from './ForecastScenes'
 import { Icon } from './Icon'
 import { TemperatureTrendLine } from './TemperatureTrendLine'
-import { getConditionIcon } from '@/lib/condition-icons'
+import { getConditionIcon, getPopIcon } from '@/lib/condition-icons'
 import {
   CANMORE_LAT,
   CANMORE_LNG,
@@ -106,6 +106,7 @@ export function TemperatureCurveChart({
               : undefined,
           temp: slot.temp,
           pop: slot.pop,
+          popIcon: getPopIcon(condition, slot.temp),
           iconCode,
           icon,
           isDaylight,
@@ -176,7 +177,7 @@ export function TemperatureCurveChart({
             const pointStyle = { top: `${points[i]?.y ?? 50}%` }
             const popIcon = hasPrecipitation && (
               <Icon
-                name={hour.temp <= 0 ? 'snowflake' : 'droplet'}
+                name={hour.popIcon}
                 variant={iconVariant}
                 className={twJoin(
                   styles.raindrop,

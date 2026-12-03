@@ -63,6 +63,7 @@ export type WeatherIconName =
   | 'smoke'
   | 'snow-blowing'
   | 'snowflake'
+  | 'snowflake-droplets'
   | 'moon'
   | 'sun-bright'
   | 'sun-cloud'
