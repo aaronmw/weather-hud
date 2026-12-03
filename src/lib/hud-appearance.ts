@@ -46,7 +46,7 @@ export const maxMarkerJoinRounding = 150
 export const maxTrendStrokeWidth = 100
 export const trendColorLimitRange = { min: 10, max: 40 } as const
 export const maxSeamBlend = 200
-export const weatherFpsRange = { min: 1, max: 120 } as const
+export const weatherFpsRange = { min: 0, max: 120 } as const
 export function isWeatherFps(value: unknown): value is number {
   return (
     typeof value === 'number' &&

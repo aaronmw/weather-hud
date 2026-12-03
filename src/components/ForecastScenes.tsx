@@ -1,7 +1,15 @@
 'use client'
 
 import Image from 'next/image'
-import { type ReactElement, useEffect, useId, useMemo, useRef } from 'react'
+import {
+  type ReactElement,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react'
 import type { HudColors } from '@/lib/hud-colors'
 import { scenePaints, type SceneLayerId } from '@/lib/scene-colors'
 import { getConditionPresentation } from '@/lib/condition-icons'
@@ -42,7 +50,7 @@ interface SceneLayerDefinition {
     animated: boolean,
     hourCount: number,
     variant: IconVariant,
-  ) => ReactElement
+  ) => ReactElement | null
 }
 
 function TiledSceneLayer({ src }: { src: string }) {
@@ -55,24 +63,18 @@ function TiledSceneLayer({ src }: { src: string }) {
 }
 
 function CloudDriftSprite({
-  animated,
   scaleClassName,
   timelineOffsetPercent,
 }: {
-  animated: boolean
   scaleClassName?: string
   timelineOffsetPercent: number
 }) {
   return (
     <span
-      className={twJoin(
-        'absolute top-0 bottom-0 left-0',
-        animated && 'weather-cloud-drift',
-      )}
+      data-weather-frame
+      className="weather-cloud-drift absolute top-0 bottom-0 left-0"
       style={{
-        animationDelay: animated
-          ? `-${(CLOUD_DRIFT_DURATION_SECONDS * timelineOffsetPercent) / 100}s`
-          : undefined,
+        animationDelay: `-${(CLOUD_DRIFT_DURATION_SECONDS * timelineOffsetPercent) / 100}s`,
         width: `${CLOUD_LAYER_WIDTH_CQH}cqh`,
       }}
     >
@@ -89,14 +91,13 @@ function CloudDriftSprite({
   )
 }
 
-function CloudSceneLayer({ animated }: { animated: boolean }) {
+function CloudSceneLayer() {
   return (
-    <div className="weather-cloud-fade-in [container-type:size] absolute inset-0 overflow-hidden">
+    <div className="[container-type:size] absolute inset-0 overflow-hidden">
       {[0, 50].flatMap((phaseOffset) =>
         CLOUD_DRIFT_SPRITES.map((sprite) => (
           <CloudDriftSprite
             key={`${sprite.id}-${phaseOffset}`}
-            animated={animated}
             scaleClassName={sprite.scaleClassName}
             timelineOffsetPercent={
               (sprite.timelineOffsetPercent + phaseOffset) % 100
@@ -222,7 +223,7 @@ const SCENE_LAYERS = {
   },
   clouds: {
     id: 'clouds',
-    renderElement: (animated) => <CloudSceneLayer animated={animated} />,
+    renderElement: () => <CloudSceneLayer />,
   },
   skyStormy: {
     id: 'sky-stormy',
@@ -230,10 +231,9 @@ const SCENE_LAYERS = {
   },
   rain: {
     id: 'rain',
-    renderElement: (animated, hourCount, variant) => (
+    renderElement: (_, hourCount, variant) => (
       <PrecipitationScene
         kind="rain"
-        animated={animated}
         hourCount={hourCount}
         variant={variant}
       />
@@ -241,16 +241,11 @@ const SCENE_LAYERS = {
   },
   snow: {
     id: 'snow',
-    renderElement: (animated) => (
-      <PrecipitationScene
-        kind="snow"
-        animated={animated}
-      />
-    ),
+    renderElement: () => <PrecipitationScene kind="snow" />,
   },
   lightning: {
     id: 'lightning',
-    renderElement: () => <LightningSceneLayer />,
+    renderElement: (animated) => (animated ? <LightningSceneLayer /> : null),
   },
 } satisfies Record<string, SceneLayerDefinition>
 
@@ -328,21 +323,71 @@ function getColumnSceneRuns(labelData: SceneHour[]): ColumnSceneRun[] {
   return [...skies, ...WEATHER_EFFECTS.flatMap(runsFor)]
 }
 
+const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
+
+function subscribeToWeatherPlayback(notify: () => void) {
+  const motion = window.matchMedia(reducedMotionQuery)
+  motion.addEventListener('change', notify)
+  document.addEventListener('visibilitychange', notify)
+  return () => {
+    motion.removeEventListener('change', notify)
+    document.removeEventListener('visibilitychange', notify)
+  }
+}
+
+function weatherPlayback() {
+  if (window.matchMedia(reducedMotionQuery).matches) return 'static'
+  return document.hidden ? 'paused' : 'playing'
+}
+
+const staticPlayback = () => 'static' as const
+
 export function ForecastScenes({
   hours,
-  animated,
+  fps,
   colors,
   iconVariant,
 }: {
   hours: SceneHour[]
   iconVariant: IconVariant
-  animated: boolean
+  fps: number
   colors: HudColors
 }) {
+  const playback = useSyncExternalStore(
+    subscribeToWeatherPlayback,
+    weatherPlayback,
+    staticPlayback,
+  )
+  const sceneRef = useRef<HTMLDivElement>(null)
+  const elapsed = useRef(0)
+  const runs = useMemo(() => getColumnSceneRuns(hours), [hours])
+  useLayoutEffect(() => {
+    // Cache the paused CSS animations on scene changes. One tick seeks all
+    // of them before paint, without layout reads or a React render.
+    const nodes = sceneRef.current!.querySelectorAll('[data-weather-frame]')
+    const animations = Array.from(nodes).flatMap((node) => node.getAnimations())
+    function paint(time: number) {
+      elapsed.current = time
+      for (const animation of animations) animation.currentTime = time
+    }
+    if (fps === 0 || playback === 'static') {
+      paint(0)
+      return
+    }
+    paint(elapsed.current)
+    if (playback === 'paused' || !animations.length) return
+    const origin = performance.now() - elapsed.current
+    const timer = window.setInterval(
+      () => paint(performance.now() - origin),
+      1000 / fps,
+    )
+    return () => window.clearInterval(timer)
+  }, [fps, playback, runs])
   const filterId = useId()
   const paints = useMemo(() => scenePaints(colors), [colors])
   return (
     <div
+      ref={sceneRef}
       className={styles.scenes}
       data-tinted-snow={colors.snow !== '#ffffff' || undefined}
       aria-hidden
@@ -379,7 +424,7 @@ export function ForecastScenes({
           </defs>
         </svg>
       )}
-      {getColumnSceneRuns(hours).map(({ layer, startIndex, endIndex }) => {
+      {runs.map(({ layer, startIndex, endIndex }) => {
         const paint = paints[layer.id]
         return (
           <div
@@ -410,7 +455,7 @@ export function ForecastScenes({
                 }}
               >
                 {layer.renderElement(
-                  animated,
+                  fps > 0 && playback === 'playing',
                   endIndex - startIndex + 1,
                   iconVariant,
                 )}

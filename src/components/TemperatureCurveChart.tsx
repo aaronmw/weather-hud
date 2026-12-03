@@ -29,7 +29,7 @@ interface ChartProps {
   colors: HudColors
   data: WeatherData
   currentDateMs: number
-  animated: boolean
+  fps: number
   iconPosition: IconPosition
   hideRepeatedIcons: boolean
   labelPosition: LabelPosition
@@ -52,7 +52,7 @@ export function TemperatureCurveChart({
   colors,
   data,
   currentDateMs,
-  animated,
+  fps,
   iconPosition,
   hideRepeatedIcons,
   labelPosition,
@@ -163,7 +163,7 @@ export function TemperatureCurveChart({
         iconVariant={iconVariant}
         colors={colors}
         hours={hours}
-        animated={animated}
+        fps={fps}
       />
       <div className={styles.foreground}>
         <ol
@@ -226,7 +226,7 @@ export function TemperatureCurveChart({
                       <span
                         className={styles.clockColon}
                         data-blink={
-                          (animated && appearance.colonBlinkRate > 0) ||
+                          (fps > 0 && appearance.colonBlinkRate > 0) ||
                           undefined
                         }
                       >

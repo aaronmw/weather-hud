@@ -4,8 +4,8 @@ import type { IconVariant } from './Icon/types'
 import styles from './PrecipitationScene.module.css'
 
 type Props =
-  | { kind: 'snow'; animated: boolean }
-  | { kind: 'rain'; animated: boolean; hourCount: number; variant: IconVariant }
+  | { kind: 'snow' }
+  | { kind: 'rain'; hourCount: number; variant: IconVariant }
 
 function rainBands(hourCount: number, variant: IconVariant) {
   const count = hourCount * 4
@@ -41,10 +41,12 @@ export const PrecipitationScene = memo(function PrecipitationScene(props: Props)
     <div
       className={styles.field}
       data-kind={props.kind}
-      data-animated={props.animated || undefined}
       aria-hidden
     >
-      <div className={styles.sheet}>
+      <div
+        className={styles.sheet}
+        data-weather-frame
+      >
         {props.kind === 'rain' && rainBands(props.hourCount, props.variant)}
       </div>
     </div>

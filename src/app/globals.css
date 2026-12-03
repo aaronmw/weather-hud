@@ -107,24 +107,16 @@ body {
 @keyframes weather-cloud-drift {
   from {
     transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+  }
+
+  10%, 90% {
+    opacity: 1;
   }
 
   to {
     transform: translate3d(100cqw, 0, 0);
-  }
-}
-
-@keyframes weather-cloud-opacity {
-  0%, 100% {
     opacity: 0;
-  }
-
-  10% {
-    opacity: 1;
-  }
-
-  90% {
-    opacity: 1;
   }
 }
 
@@ -160,25 +152,8 @@ body {
   }
 }
 
-@keyframes weather-cloud-fade-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
 @utility weather-cloud-drift {
-  animation:
-    weather-cloud-drift 150s steps(var(--cloud-drift-steps, 2250), end) infinite,
-    weather-cloud-opacity 150s steps(var(--cloud-fade-steps, 225), end) infinite;
-  will-change: transform, opacity;
-}
-
-@utility weather-cloud-fade-in {
-  animation: weather-cloud-fade-in 3s linear both;
+  animation: weather-cloud-drift 150s linear infinite paused;
 }
 
 @utility weather-lightning-flash {

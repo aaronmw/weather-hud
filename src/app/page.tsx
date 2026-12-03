@@ -103,7 +103,8 @@ function subscribeToSearch(notify: () => void) {
 
 function weatherMotion(search: string) {
   const params = new URLSearchParams(search)
-  const fps = Number(params.get('fps'))
+  const rawFps = params.get('fps')?.trim()
+  const fps = rawFps ? Number(rawFps) : undefined
   return {
     animated: params.get('animated') !== 'false',
     fps: isWeatherFps(fps) ? fps : undefined,
@@ -202,6 +203,7 @@ export default function Home() {
     colors: colorOverrides,
   } = settings
   const fps = urlFps ?? appearance.fps
+  const motionFps = weatherAnimationsEnabled ? fps : 0
   const colors = useMemo(
     () => resolveHudColors(colorOverrides, appearance),
     [colorOverrides, appearance],
@@ -216,10 +218,6 @@ export default function Home() {
         [`--hud-${foreground}-alpha`, colorAlpha(colors[foreground])],
       ]),
     ),
-    '--cloud-drift-steps': 150 * fps,
-    '--cloud-fade-steps': 15 * fps,
-    '--rain-steps': 2 * fps,
-    '--snow-half-steps': Math.round(2.5 * fps),
     '--hud-text-shadow': textShadow,
     fontWeight: appearance.fontWeight,
     fontFamily:
@@ -340,7 +338,7 @@ export default function Home() {
             colors={colors}
             data={data}
             currentDateMs={now}
-            animated={weatherAnimationsEnabled}
+            fps={motionFps}
             labelPosition={labelPosition}
             iconPosition={iconPosition}
             markerJoinRounding={markerJoinRounding}
@@ -354,7 +352,7 @@ export default function Home() {
       ) : (
         <LoadingConditionMarker
           appearance={appearance}
-          animated={weatherAnimationsEnabled}
+          animated={motionFps > 0}
         />
       )}
       {(data?.location || lastSyncedText) && (

@@ -12,6 +12,7 @@
 
 /* One tile per half-sky of travel. Its alpha carries the baked flake detail. */
 .field[data-kind='snow'] .sheet {
+  animation: snowfall 5s linear infinite paused;
   background: url('/snowfall.png') 0 0 / auto 33.333333% repeat;
 }
 
@@ -23,6 +24,7 @@
 }
 
 .field[data-kind='rain'] .sheet {
+  animation: rainfall 2s linear infinite paused;
   display: grid;
   grid-template-rows: repeat(3, minmax(0, 1fr));
 }
@@ -34,16 +36,6 @@
 .particle {
   position: absolute;
   line-height: 1;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .field[data-animated] .sheet {
-    animation: rainfall 2s steps(var(--rain-steps, 30), end) infinite;
-  }
-
-  .field[data-animated][data-kind='snow'] .sheet {
-    animation: snowfall 5s steps(var(--snow-half-steps, 38), end) infinite;
-  }
 }
 
 /* A third of the sheet is exactly one band, so the loop closes in place. */
