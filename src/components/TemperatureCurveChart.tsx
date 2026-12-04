@@ -164,6 +164,7 @@ export function TemperatureCurveChart({
         colors={colors}
         hours={hours}
         fps={fps}
+        animations={appearance.animations}
       />
       <div className={styles.foreground}>
         <ol
@@ -226,7 +227,7 @@ export function TemperatureCurveChart({
                       <span
                         className={styles.clockColon}
                         data-blink={
-                          (fps > 0 && appearance.colonBlinkRate > 0) ||
+                          (appearance.animations.colon && fps > 0 && appearance.colonBlinkRate > 0) ||
                           undefined
                         }
                       >

@@ -33,7 +33,7 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Development panel
 
-The gear opens the same `@aaronmw/dev-panel` used by Three Dee Blocks and Pong. `pnpm dev` loads the TypeScript and CSS directly from a sibling `../dev-panel` checkout or from `~/Projects/dev-panel` when working in a separate worktree. Edits to either file are picked up by the dev server. Set `DEV_PANEL_PATH` to select a different checkout. Without a checkout, development uses the installed package when available. CI skips checkout discovery, and the production HUD keeps the panel disabled.
+The gear opens the same `@aaronmw/dev-panel` used by Three Dee Blocks and Pong. `pnpm dev` loads the TypeScript and CSS directly from a sibling `../dev-panel` checkout or from `~/Projects/dev-panel` when working in a separate worktree. Edits to either file are picked up by the dev server. Set `DEV_PANEL_PATH` to select a different checkout. Without a checkout, development uses the installed package when available. CI skips checkout discovery. The production gear opens a compact animation panel with a weather FPS slider and per-effect switches. The browser saves those choices separately from development settings and forecast previews.
 
 ## Deploy on Netlify
 

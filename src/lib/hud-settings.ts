@@ -10,6 +10,7 @@ import {
   restoreHudColors,
 } from './hud-colors'
 import {
+  animationKeys,
   defaultAppearance,
   conditionMarkerSizeRange,
   iconScaleRange,
@@ -26,7 +27,10 @@ import {
   trendColorLimitRange,
 } from './hud-appearance'
 
-const storageKey = 'weather-hud:dev-settings:v1'
+const fullDevPanel = process.env.HUD_DEV_PANEL_AVAILABLE === '1'
+const storageKey = fullDevPanel
+  ? 'weather-hud:dev-settings:v1'
+  : 'weather-hud:animation-settings:v1'
 const defaults = {
   appearance: defaultAppearance,
   colors: {} as Partial<HudColors>,
@@ -109,6 +113,19 @@ function legacyPixelSizes(
         : Math.min(height * 0.15, column * 0.5),
       defaultAppearance.conditionMarkerSize / 2,
     ),
+  }
+}
+
+function restoreMotion(a: Record<string, unknown>) {
+  const animations = { ...defaultAppearance.animations }
+  const saved = record(a.animations)
+  for (const key of animationKeys) {
+    const value = saved[key]
+    if (typeof value === 'boolean') animations[key] = value
+  }
+  return {
+    fps: isWeatherFps(a.fps) ? a.fps : defaultAppearance.fps,
+    animations,
   }
 }
 
@@ -233,7 +250,7 @@ function restore(saved: Record<string, unknown>): Settings {
         loadingCrossfadeRange.max,
         d.loadingCrossfadeMs,
       ),
-      fps: isWeatherFps(a.fps) ? a.fps : d.fps,
+      ...restoreMotion(a),
       seamBlend: numberIn(a.seamBlend, 0, maxSeamBlend, d.seamBlend),
     },
     selectedHour: Math.trunc(
@@ -311,7 +328,10 @@ let current = defaults
 let lastRead: string | null = null
 
 function saveCurrent() {
-  const raw = JSON.stringify({ version: 2, ...current })
+  const { fps, animations } = current.appearance
+  const raw = JSON.stringify(
+    fullDevPanel ? { version: 2, ...current } : { fps, animations },
+  )
   window.localStorage.setItem(storageKey, raw)
   lastRead = raw
 }
@@ -324,6 +344,13 @@ function readStorage() {
       current = defaults
       if (!raw) return
       const saved = record(JSON.parse(raw))
+      if (!fullDevPanel) {
+        current = {
+          ...defaults,
+          appearance: { ...defaultAppearance, ...restoreMotion(saved) },
+        }
+        return
+      }
       current = restore(saved)
       const appearance = record(saved.appearance)
       if (
@@ -363,7 +390,6 @@ export const hudSettingsCopy = {
 }
 
 function subscribe(notify: () => void) {
-  if (process.env.HUD_DEV_PANEL_AVAILABLE !== '1') return () => {}
   readStorage()
   const onStorage = (event: StorageEvent) => {
     if (event.key === storageKey || event.key === null) {

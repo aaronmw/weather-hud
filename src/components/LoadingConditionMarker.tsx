@@ -62,7 +62,7 @@ export function LoadingConditionMarker({
     }
   }, [animated, loadingIntervalMs])
 
-  const fade = step > 0 && loadingCrossfadeMs > 0
+  const fade = animated && step > 0 && loadingCrossfadeMs > 0
   const variant = conditionIconVariant(appearance)
   return (
     <div

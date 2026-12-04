@@ -1,3 +1,17 @@
+export const animationLabels = {
+  clouds: 'Cloud drift',
+  rain: 'Falling rain',
+  snow: 'Falling snow',
+  lightning: 'Lightning',
+  colon: 'Blinking colon',
+  loading: 'Loading icon',
+  burnIn: 'Burn-in movement',
+} as const
+
+export type AnimationKey = keyof typeof animationLabels
+export type HudAnimations = Record<AnimationKey, boolean>
+export const animationKeys = Object.keys(animationLabels) as AnimationKey[]
+
 export interface HudAppearance {
   sizeUnit: 'px'
   baseFont: string
@@ -25,6 +39,7 @@ export interface HudAppearance {
   trendStrokeWidth: number
   loadingIntervalMs: number
   loadingCrossfadeMs: number
+  animations: HudAnimations
   fps: number
   seamBlend: number
 }
@@ -88,6 +103,15 @@ export const defaultAppearance: HudAppearance = {
   trendStrokeWidth: 0,
   loadingIntervalMs: 200,
   loadingCrossfadeMs: 50,
+  animations: {
+    clouds: true,
+    rain: true,
+    snow: true,
+    lightning: true,
+    colon: true,
+    loading: true,
+    burnIn: true,
+  },
   fps: 15,
   seamBlend: 150,
 }

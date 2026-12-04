@@ -10,6 +10,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react'
+import type { HudAnimations } from '@/lib/hud-appearance'
 import type { HudColors } from '@/lib/hud-colors'
 import { scenePaints, type SceneLayerId } from '@/lib/scene-colors'
 import { getConditionPresentation } from '@/lib/condition-icons'
@@ -71,7 +72,7 @@ function CloudDriftSprite({
 }) {
   return (
     <span
-      data-weather-frame
+      data-weather-frame="clouds"
       className="weather-cloud-drift absolute top-0 bottom-0 left-0"
       style={{
         animationDelay: `-${(CLOUD_DRIFT_DURATION_SECONDS * timelineOffsetPercent) / 100}s`,
@@ -345,12 +346,14 @@ const staticPlayback = () => 'static' as const
 export function ForecastScenes({
   hours,
   fps,
+  animations,
   colors,
   iconVariant,
 }: {
   hours: SceneHour[]
   iconVariant: IconVariant
   fps: number
+  animations: HudAnimations
   colors: HudColors
 }) {
   const playback = useSyncExternalStore(
@@ -364,25 +367,35 @@ export function ForecastScenes({
   useLayoutEffect(() => {
     // Cache the paused CSS animations on scene changes. One tick seeks all
     // of them before paint, without layout reads or a React render.
-    const nodes = sceneRef.current!.querySelectorAll('[data-weather-frame]')
-    const animations = Array.from(nodes).flatMap((node) => node.getAnimations())
+    const frames: Animation[] = []
+    for (const layer of ['clouds', 'rain', 'snow'] as const) {
+      const nodes = sceneRef.current!.querySelectorAll(
+        `[data-weather-frame="${layer}"]`,
+      )
+      for (const node of nodes) {
+        for (const frame of node.getAnimations()) {
+          if (animations[layer]) frames.push(frame)
+          else frame.currentTime = 0
+        }
+      }
+    }
     function paint(time: number) {
       elapsed.current = time
-      for (const animation of animations) animation.currentTime = time
+      for (const frame of frames) frame.currentTime = time
     }
     if (fps === 0 || playback === 'static') {
       paint(0)
       return
     }
     paint(elapsed.current)
-    if (playback === 'paused' || !animations.length) return
+    if (playback === 'paused' || !frames.length) return
     const origin = performance.now() - elapsed.current
     const timer = window.setInterval(
       () => paint(performance.now() - origin),
       1000 / fps,
     )
     return () => window.clearInterval(timer)
-  }, [fps, playback, runs])
+  }, [fps, playback, runs, animations])
   const filterId = useId()
   const paints = useMemo(() => scenePaints(colors), [colors])
   return (
@@ -455,7 +468,7 @@ export function ForecastScenes({
                 }}
               >
                 {layer.renderElement(
-                  fps > 0 && playback === 'playing',
+                  animations.lightning && fps > 0 && playback === 'playing',
                   endIndex - startIndex + 1,
                   iconVariant,
                 )}

@@ -2,6 +2,8 @@ import { mountPanel } from '@aaronmw/dev-panel'
 import { hudSettingsCopy } from '@/lib/hud-settings'
 import { forecastPreviewFields } from './forecast-preview-fields'
 import {
+  animationKeys,
+  animationLabels,
   hudSizeRange,
   conditionMarkerSizeRange,
   iconScaleRange,
@@ -280,10 +282,24 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
     },
     {
       kind: 'group',
+      id: 'animations',
+      label: 'Animations',
+      fields: [
+        appearanceNumber('fps', 'Weather FPS', weatherFpsRange, 'fps'),
+        ...animationKeys.map((key) => ({
+          kind: 'toggle',
+          id: `animate-${key}`,
+          label: animationLabels[key],
+          get: () => model().animations[key],
+          set: (value) => model().onAnimationChange(key, value),
+        })),
+      ],
+    },
+    {
+      kind: 'group',
       id: 'conditions',
       label: 'Weather background',
       fields: [
-        appearanceNumber('fps', 'Animation FPS', weatherFpsRange, 'fps'),
         {
           kind: 'number',
           id: 'seam-blend',

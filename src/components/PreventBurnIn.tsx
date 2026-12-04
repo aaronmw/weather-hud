@@ -8,6 +8,7 @@ const DEFAULT_CROSSING_DURATION_MS = 60_000
 
 interface PreventBurnInProps {
   children: ReactNode
+  enabled?: boolean
   scaleTo?: number
   speedPxPerSecond?: number
   crossingDurationMs?: number
@@ -37,6 +38,7 @@ function clamp(value: number, min: number, max: number): number {
 
 export function PreventBurnIn({
   children,
+  enabled = true,
   scaleTo = DEFAULT_SCALE_TO,
   speedPxPerSecond,
   crossingDurationMs = DEFAULT_CROSSING_DURATION_MS,
@@ -154,7 +156,7 @@ export function PreventBurnIn({
     const startMotion = () => {
       cancelFrame()
       reducedMotionRef.current = motionPreference.matches
-      if (reducedMotionRef.current) {
+      if (!enabled || reducedMotionRef.current) {
         centerSurface()
         return
       }
@@ -181,7 +183,7 @@ export function PreventBurnIn({
       window.removeEventListener('resize', measureBounds)
       motionPreference.removeEventListener('change', startMotion)
     }
-  }, [crossingDurationMs, scaleTo, speedPxPerSecond])
+  }, [crossingDurationMs, enabled, scaleTo, speedPxPerSecond])
 
   return (
     <div
@@ -199,7 +201,7 @@ export function PreventBurnIn({
             '--burn-in-bleed': scaleTo > 0 ? Math.max(0, 1 / scaleTo - 1) : 0,
             translate: '0px 0px',
             transformOrigin: 'center',
-            willChange: 'scale, translate',
+            willChange: enabled ? 'scale, translate' : undefined,
           } as CSSProperties
         }
       >

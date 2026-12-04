@@ -45,7 +45,7 @@ export const PrecipitationScene = memo(function PrecipitationScene(props: Props)
     >
       <div
         className={styles.sheet}
-        data-weather-frame
+        data-weather-frame={props.kind}
       >
         {props.kind === 'rain' && rainBands(props.hourCount, props.variant)}
       </div>

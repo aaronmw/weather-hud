@@ -1,6 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import { AnimationPanel } from '@/components/AnimationPanel'
 import { LoadingConditionMarker } from '@/components/LoadingConditionMarker'
 import { PreventBurnIn } from '@/components/PreventBurnIn'
 import { TemperatureCurveChart } from '@/components/TemperatureCurveChart'
@@ -17,7 +18,12 @@ import {
   utcHourStart,
   type WeatherData,
 } from '@/lib/ec-weather'
-import { defaultAppearance, isWeatherFps } from '@/lib/hud-appearance'
+import {
+  defaultAppearance,
+  isWeatherFps,
+  type AnimationKey,
+  type HudAppearance,
+} from '@/lib/hud-appearance'
 import {
   colorAlpha,
   hudColorKeys,
@@ -109,6 +115,34 @@ function weatherMotion(search: string) {
     animated: params.get('animated') !== 'false',
     fps: isWeatherFps(fps) ? fps : undefined,
   }
+}
+
+function changeAppearance(patch: Partial<HudAppearance>) {
+  if (patch.fps !== undefined) {
+    if (!isWeatherFps(patch.fps)) return
+    const url = new URL(window.location.href)
+    if (url.searchParams.has('fps') || url.searchParams.get('animated') === 'false') {
+      url.searchParams.delete('fps')
+      url.searchParams.delete('animated')
+      window.history.replaceState(window.history.state, '', url)
+    }
+  }
+  updateHudSettings(({ appearance }) => ({
+    appearance: { ...appearance, ...patch },
+  }))
+}
+
+function changeAnimationFps(fps: number) {
+  changeAppearance({ fps })
+}
+
+function changeAnimation(key: AnimationKey, enabled: boolean) {
+  updateHudSettings(({ appearance }) => ({
+    appearance: {
+      ...appearance,
+      animations: { ...appearance.animations, [key]: enabled },
+    },
+  }))
 }
 
 export default function Home() {
@@ -233,27 +267,15 @@ export default function Home() {
   const devPanel = DevPanel ? (
     <DevPanel
       {...appearance}
-      fps={fps}
+      fps={motionFps}
+      onAnimationChange={changeAnimation}
       colors={colors}
       onColorChange={(key, value) =>
         updateHudSettings((prev) => ({
           colors: { ...prev.colors, [key]: value },
         }))
       }
-      onAppearanceChange={(patch) => {
-        if (patch.fps !== undefined) {
-          if (!isWeatherFps(patch.fps)) return
-          const url = new URL(window.location.href)
-          if (url.searchParams.has('fps')) {
-            // Hand control back to the saved slider value on the first edit.
-            url.searchParams.delete('fps')
-            window.history.replaceState(window.history.state, '', url)
-          }
-        }
-        updateHudSettings((prev) => ({
-          appearance: { ...prev.appearance, ...patch },
-        }))
-      }}
+      onAppearanceChange={changeAppearance}
       canRandomize={data != null}
       onRandomizeForecast={() =>
         data &&
@@ -293,7 +315,14 @@ export default function Home() {
       textShadow={textShadow}
       onTextShadowChange={(textShadow) => updateHudSettings({ textShadow })}
     />
-  ) : null
+  ) : (
+    <AnimationPanel
+      fps={motionFps}
+      animations={appearance.animations}
+      onFpsChange={changeAnimationFps}
+      onToggle={changeAnimation}
+    />
+  )
 
   if (refreshFailed && !data) {
     return (
@@ -303,6 +332,7 @@ export default function Home() {
           style={hudStyle}
         >
           <PreventBurnIn
+            enabled={appearance.animations.burnIn}
             className="min-h-screen w-full"
             scaleTo={0.95}
             speedPxPerSecond={BURN_IN_BOUNCE_SPEED_PX_PER_SECOND}
@@ -329,6 +359,7 @@ export default function Home() {
     >
       {data ? (
         <PreventBurnIn
+          enabled={appearance.animations.burnIn}
           className="min-h-0 w-full flex-1"
           scaleTo={0.95}
           speedPxPerSecond={BURN_IN_BOUNCE_SPEED_PX_PER_SECOND}
@@ -352,7 +383,7 @@ export default function Home() {
       ) : (
         <LoadingConditionMarker
           appearance={appearance}
-          animated={motionFps > 0}
+          animated={motionFps > 0 && appearance.animations.loading}
         />
       )}
       {(data?.location || lastSyncedText) && (

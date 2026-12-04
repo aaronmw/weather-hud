@@ -1,8 +1,8 @@
 'use client'
 
 import { useLayoutEffect, useRef } from 'react'
-import { Icon } from '@/components/Icon'
-import type { HudAppearance } from '@/lib/hud-appearance'
+import { WeatherPanelLauncher } from './WeatherPanelLauncher'
+import type { AnimationKey, HudAppearance } from '@/lib/hud-appearance'
 import type { HudColorKey, HudColors } from '@/lib/hud-colors'
 import type { IconPosition, LabelPosition } from './TemperatureCurveChart'
 import { googleFontStylesheet } from './google-font-picker'
@@ -16,6 +16,7 @@ import type {
 
 export interface DevPanelProps extends HudAppearance, ForecastSettings {
   colors: HudColors
+  onAnimationChange: (key: AnimationKey, enabled: boolean) => void
   onColorChange: (key: HudColorKey, value: string) => void
   onAppearanceChange: (patch: Partial<HudAppearance>) => void
   canRandomize: boolean
@@ -101,16 +102,10 @@ export function DevPanel(props: DevPanelProps) {
           }}
         />
       )}
-      <button
+      <WeatherPanelLauncher
         {...getPanelLauncherProps('weather-dev-panel', 'Dev panel')}
         ref={trigger}
-        className="border-foreground/30 bg-background/80 fixed right-2 bottom-2 z-50 grid size-10 place-items-center rounded-full border opacity-60 hover:opacity-100"
-      >
-        <Icon
-          name="gear"
-          className="grid place-items-center text-sm/none"
-        />
-      </button>
+      />
       <div
         id="weather-dev-panel"
         popover="auto"
