@@ -42,7 +42,7 @@ export const AnimationPanel = memo(function AnimationPanel({
             htmlFor="weather-motion-fps"
             className="mr-auto"
           >
-            Weather FPS
+            Animation FPS
           </label>
           <input
             id="weather-motion-fps"
@@ -54,7 +54,7 @@ export const AnimationPanel = memo(function AnimationPanel({
             className="w-20 accent-[#a5c3db]"
           />
           <input
-            aria-label="Exact weather FPS"
+            aria-label="Exact animation FPS"
             type="number"
             {...weatherFpsRange}
             step={1}

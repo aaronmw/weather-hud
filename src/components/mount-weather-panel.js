@@ -285,7 +285,7 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
       id: 'animations',
       label: 'Animations',
       fields: [
-        appearanceNumber('fps', 'Weather FPS', weatherFpsRange, 'fps'),
+        appearanceNumber('fps', 'Animation FPS', weatherFpsRange, 'fps'),
         ...animationKeys.map((key) => ({
           kind: 'toggle',
           id: `animate-${key}`,

@@ -8,36 +8,19 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useSyncExternalStore,
 } from 'react'
 import type { HudAnimations } from '@/lib/hud-appearance'
+import type { HudFrameClock } from '@/lib/hud-frame-clock'
 import type { HudColors } from '@/lib/hud-colors'
 import { scenePaints, type SceneLayerId } from '@/lib/scene-colors'
 import { getConditionPresentation } from '@/lib/condition-icons'
-import { twJoin } from 'tailwind-merge'
 import type { IconVariant } from './Icon/types'
 import { PrecipitationScene } from './PrecipitationScene'
 import styles from './TemperatureCurveChart.module.css'
 
-const CLOUD_LAYER_WIDTH_CQH = (2782 / 1954) * 100
 const LIGHTNING_LAYER_WIDTH_CQH = (739 / 977) * 100
-const CLOUD_DRIFT_DURATION_SECONDS = 150
 const LIGHTNING_MIN_INTERVAL_MS = 3_000
 const LIGHTNING_MAX_INTERVAL_MS = 6_000
-
-const CLOUD_DRIFT_SPRITES = [
-  { id: 'base', timelineOffsetPercent: 50 },
-  {
-    id: 'bottom-right-small',
-    scaleClassName: 'origin-bottom-right scale-30',
-    timelineOffsetPercent: 25,
-  },
-  {
-    id: 'top-left-small',
-    scaleClassName: 'origin-top-left scale-55',
-    timelineOffsetPercent: 75,
-  },
-]
 
 interface ColumnSceneRun {
   layer: SceneLayerDefinition
@@ -63,49 +46,13 @@ function TiledSceneLayer({ src }: { src: string }) {
   )
 }
 
-function CloudDriftSprite({
-  scaleClassName,
-  timelineOffsetPercent,
-}: {
-  scaleClassName?: string
-  timelineOffsetPercent: number
-}) {
-  return (
-    <span
-      data-weather-frame="clouds"
-      className="weather-cloud-drift absolute top-0 bottom-0 left-0"
-      style={{
-        animationDelay: `-${(CLOUD_DRIFT_DURATION_SECONDS * timelineOffsetPercent) / 100}s`,
-        width: `${CLOUD_LAYER_WIDTH_CQH}cqh`,
-      }}
-    >
-      <span className={twJoin('absolute inset-0', scaleClassName)}>
-        <Image
-          src="/clouds-low.png"
-          alt=""
-          fill
-          sizes={`${CLOUD_LAYER_WIDTH_CQH}cqh`}
-          className="object-fill"
-        />
-      </span>
-    </span>
-  )
-}
-
 function CloudSceneLayer() {
   return (
     <div className="[container-type:size] absolute inset-0 overflow-hidden">
-      {[0, 50].flatMap((phaseOffset) =>
-        CLOUD_DRIFT_SPRITES.map((sprite) => (
-          <CloudDriftSprite
-            key={`${sprite.id}-${phaseOffset}`}
-            scaleClassName={sprite.scaleClassName}
-            timelineOffsetPercent={
-              (sprite.timelineOffsetPercent + phaseOffset) % 100
-            }
-          />
-        )),
-      )}
+      <div
+        data-weather-frame="clouds"
+        className="weather-cloud-drift"
+      />
     </div>
   )
 }
@@ -324,45 +271,20 @@ function getColumnSceneRuns(labelData: SceneHour[]): ColumnSceneRun[] {
   return [...skies, ...WEATHER_EFFECTS.flatMap(runsFor)]
 }
 
-const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
-
-function subscribeToWeatherPlayback(notify: () => void) {
-  const motion = window.matchMedia(reducedMotionQuery)
-  motion.addEventListener('change', notify)
-  document.addEventListener('visibilitychange', notify)
-  return () => {
-    motion.removeEventListener('change', notify)
-    document.removeEventListener('visibilitychange', notify)
-  }
-}
-
-function weatherPlayback() {
-  if (window.matchMedia(reducedMotionQuery).matches) return 'static'
-  return document.hidden ? 'paused' : 'playing'
-}
-
-const staticPlayback = () => 'static' as const
-
 export function ForecastScenes({
   hours,
-  fps,
+  clock,
   animations,
   colors,
   iconVariant,
 }: {
   hours: SceneHour[]
   iconVariant: IconVariant
-  fps: number
+  clock: HudFrameClock
   animations: HudAnimations
   colors: HudColors
 }) {
-  const playback = useSyncExternalStore(
-    subscribeToWeatherPlayback,
-    weatherPlayback,
-    staticPlayback,
-  )
   const sceneRef = useRef<HTMLDivElement>(null)
-  const elapsed = useRef(0)
   const runs = useMemo(() => getColumnSceneRuns(hours), [hours])
   useLayoutEffect(() => {
     // Cache the paused CSS animations on scene changes. One tick seeks all
@@ -379,23 +301,11 @@ export function ForecastScenes({
         }
       }
     }
-    function paint(time: number) {
-      elapsed.current = time
+    if (!frames.length) return
+    return clock.subscribe((time) => {
       for (const frame of frames) frame.currentTime = time
-    }
-    if (fps === 0 || playback === 'static') {
-      paint(0)
-      return
-    }
-    paint(elapsed.current)
-    if (playback === 'paused' || !frames.length) return
-    const origin = performance.now() - elapsed.current
-    const timer = window.setInterval(
-      () => paint(performance.now() - origin),
-      1000 / fps,
-    )
-    return () => window.clearInterval(timer)
-  }, [fps, playback, runs, animations])
+    })
+  }, [clock, runs, animations])
   const filterId = useId()
   const paints = useMemo(() => scenePaints(colors), [colors])
   return (
@@ -468,7 +378,7 @@ export function ForecastScenes({
                 }}
               >
                 {layer.renderElement(
-                  animations.lightning && fps > 0 && playback === 'playing',
+                  animations.lightning && clock.mode === 'playing',
                   endIndex - startIndex + 1,
                   iconVariant,
                 )}

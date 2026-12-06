@@ -30,6 +30,7 @@ import {
   markerPalettes,
   resolveHudColors,
 } from '@/lib/hud-colors'
+import { useHudFrameClock } from '@/lib/hud-frame-clock'
 import { updateHudSettings, useHudSettings } from '@/lib/hud-settings'
 import {
   editForecast,
@@ -238,6 +239,7 @@ export default function Home() {
   } = settings
   const fps = urlFps ?? appearance.fps
   const motionFps = weatherAnimationsEnabled ? fps : 0
+  const clock = useHudFrameClock(motionFps)
   const colors = useMemo(
     () => resolveHudColors(colorOverrides, appearance),
     [colorOverrides, appearance],
@@ -332,6 +334,7 @@ export default function Home() {
           style={hudStyle}
         >
           <PreventBurnIn
+            clock={clock}
             enabled={appearance.animations.burnIn}
             className="min-h-screen w-full"
             scaleTo={0.95}
@@ -359,6 +362,7 @@ export default function Home() {
     >
       {data ? (
         <PreventBurnIn
+          clock={clock}
           enabled={appearance.animations.burnIn}
           className="min-h-0 w-full flex-1"
           scaleTo={0.95}
@@ -369,7 +373,7 @@ export default function Home() {
             colors={colors}
             data={data}
             currentDateMs={now}
-            fps={motionFps}
+            clock={clock}
             labelPosition={labelPosition}
             iconPosition={iconPosition}
             markerJoinRounding={markerJoinRounding}

@@ -15,6 +15,7 @@ import {
 import type { ForecastSlot } from '@/lib/forecast-preview'
 import { type WeatherData } from '@/lib/ec-weather'
 import { conditionIconVariant, type HudAppearance } from '@/lib/hud-appearance'
+import type { HudFrameClock } from '@/lib/hud-frame-clock'
 import type { HudColors } from '@/lib/hud-colors'
 import { getSunTimes } from '@/lib/sun'
 import type { TrendMarker } from '@/lib/marker-fillets'
@@ -29,7 +30,7 @@ interface ChartProps {
   colors: HudColors
   data: WeatherData
   currentDateMs: number
-  fps: number
+  clock: HudFrameClock
   iconPosition: IconPosition
   hideRepeatedIcons: boolean
   labelPosition: LabelPosition
@@ -52,7 +53,7 @@ export function TemperatureCurveChart({
   colors,
   data,
   currentDateMs,
-  fps,
+  clock,
   iconPosition,
   hideRepeatedIcons,
   labelPosition,
@@ -163,7 +164,7 @@ export function TemperatureCurveChart({
         iconVariant={iconVariant}
         colors={colors}
         hours={hours}
-        fps={fps}
+        clock={clock}
         animations={appearance.animations}
       />
       <div className={styles.foreground}>
@@ -227,7 +228,9 @@ export function TemperatureCurveChart({
                       <span
                         className={styles.clockColon}
                         data-blink={
-                          (appearance.animations.colon && fps > 0 && appearance.colonBlinkRate > 0) ||
+                          (appearance.animations.colon &&
+                            clock.mode === 'playing' &&
+                            appearance.colonBlinkRate > 0) ||
                           undefined
                         }
                       >

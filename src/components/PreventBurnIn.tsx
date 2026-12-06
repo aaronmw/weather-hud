@@ -1,12 +1,20 @@
 'use client'
 
-import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react'
+import {
+  type CSSProperties,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import type { HudFrameClock } from '@/lib/hud-frame-clock'
 import { twJoin } from 'tailwind-merge'
 
 const DEFAULT_SCALE_TO = 0.95
 const DEFAULT_CROSSING_DURATION_MS = 60_000
 
 interface PreventBurnInProps {
+  clock: HudFrameClock
   children: ReactNode
   enabled?: boolean
   scaleTo?: number
@@ -20,11 +28,6 @@ interface Position {
   y: number
 }
 
-interface Bounds {
-  maxX: number
-  maxY: number
-}
-
 function randomDirection(): Position {
   return {
     x: Math.random() < 0.5 ? -1 : 1,
@@ -32,11 +35,8 @@ function randomDirection(): Position {
   }
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
-}
-
 export function PreventBurnIn({
+  clock,
   children,
   enabled = true,
   scaleTo = DEFAULT_SCALE_TO,
@@ -46,31 +46,41 @@ export function PreventBurnIn({
 }: PreventBurnInProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const surfaceRef = useRef<HTMLDivElement | null>(null)
-  const frameRef = useRef<number | null>(null)
-  const lastFrameTimeRef = useRef<number | null>(null)
-  const positionRef = useRef<Position>({ x: 0, y: 0 })
-  const directionRef = useRef<Position>({ x: 1, y: 1 })
-  const velocityRef = useRef<Position>({ x: 0, y: 0 })
-  const boundsRef = useRef<Bounds>({ maxX: 0, maxY: 0 })
-  const reducedMotionRef = useRef(false)
+  const [direction] = useState(randomDirection)
+  // Each axis starts at the centre, a quarter of the way through a round trip.
+  const phaseRef = useRef<Position>({ x: 0.25, y: 0.25 })
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = containerRef.current
     const surface = surfaceRef.current
     if (!container || !surface) return
 
-    const motionPreference = window.matchMedia(
-      '(prefers-reduced-motion: reduce)',
-    )
+    const phase = phaseRef.current
+    if (!enabled || clock.mode === 'static') {
+      phase.x = 0.25
+      phase.y = 0.25
+    }
 
+    let maxX = 0
+    let maxY = 0
     let previousRightBleed = -1
-    const applyPosition = () => {
-      const { x, y } = positionRef.current
-      surface.style.setProperty('scale', String(scaleTo))
+
+    function advance(axis: keyof Position, limit: number, deltaMs: number) {
+      if (limit === 0) return 0
+      const cycles =
+        speedPxPerSecond === undefined
+          ? deltaMs / (2 * crossingDurationMs)
+          : (deltaMs * speedPxPerSecond) / (4000 * limit)
+      phase[axis] = (phase[axis] + cycles) % 1
+      // Reflect at both edges, including travel left over after a slow frame.
+      return direction[axis] * limit * (1 - 4 * Math.abs(phase[axis] - 0.5))
+    }
+
+    const paint = (deltaMs: number) => {
+      const x = advance('x', maxX, deltaMs)
+      const y = advance('y', maxY, deltaMs)
       surface.style.setProperty('translate', `${x}px ${y}px`)
-      // Distance from the chart's right edge to the screen edge, in chart
-      // pixels. Update the inherited mask coordinate only when a pixel changes.
-      const rightBleed = Math.round((boundsRef.current.maxX - x) / scaleTo)
+      const rightBleed = Math.round((maxX - x) / scaleTo)
       if (rightBleed !== previousRightBleed) {
         surface.style.setProperty('--burn-in-right-bleed', `${rightBleed}px`)
         previousRightBleed = rightBleed
@@ -78,112 +88,29 @@ export function PreventBurnIn({
     }
 
     const measureBounds = () => {
-      const containerRect = container.getBoundingClientRect()
-      const surfaceWidth = surface.offsetWidth
-      const surfaceHeight = surface.offsetHeight
-      const maxX = Math.max(
-        0,
-        (containerRect.width - surfaceWidth * scaleTo) / 2,
-      )
-      const maxY = Math.max(
-        0,
-        (containerRect.height - surfaceHeight * scaleTo) / 2,
-      )
-
-      boundsRef.current = { maxX, maxY }
-      positionRef.current = {
-        x: clamp(positionRef.current.x, -maxX, maxX),
-        y: clamp(positionRef.current.y, -maxY, maxY),
-      }
-      const durationSpeedX =
-        maxX > 0 ? (maxX * 2 * 1000) / crossingDurationMs : 0
-      const durationSpeedY =
-        maxY > 0 ? (maxY * 2 * 1000) / crossingDurationMs : 0
-      const speedX = speedPxPerSecond ?? durationSpeedX
-      const speedY = speedPxPerSecond ?? durationSpeedY
-
-      velocityRef.current = {
-        x: maxX > 0 ? (speedX / 1000) * directionRef.current.x : 0,
-        y: maxY > 0 ? (speedY / 1000) * directionRef.current.y : 0,
-      }
-      applyPosition()
+      const rect = container.getBoundingClientRect()
+      maxX = Math.max(0, (rect.width - surface.offsetWidth * scaleTo) / 2)
+      maxY = Math.max(0, (rect.height - surface.offsetHeight * scaleTo) / 2)
+      paint(0)
     }
 
-    const cancelFrame = () => {
-      if (frameRef.current == null) return
-      window.cancelAnimationFrame(frameRef.current)
-      frameRef.current = null
-    }
-
-    const centerSurface = () => {
-      positionRef.current = { x: 0, y: 0 }
-      velocityRef.current = { x: 0, y: 0 }
-      lastFrameTimeRef.current = null
-      applyPosition()
-    }
-
-    const tick = (timestamp: number) => {
-      if (reducedMotionRef.current) {
-        centerSurface()
-        return
-      }
-
-      const lastFrameTime = lastFrameTimeRef.current ?? timestamp
-      const elapsedMs = timestamp - lastFrameTime
-      lastFrameTimeRef.current = timestamp
-
-      const bounds = boundsRef.current
-      const velocity = velocityRef.current
-      let nextX = positionRef.current.x + velocity.x * elapsedMs
-      let nextY = positionRef.current.y + velocity.y * elapsedMs
-
-      if (nextX <= -bounds.maxX || nextX >= bounds.maxX) {
-        nextX = clamp(nextX, -bounds.maxX, bounds.maxX)
-        directionRef.current.x *= -1
-        velocityRef.current.x *= -1
-      }
-      if (nextY <= -bounds.maxY || nextY >= bounds.maxY) {
-        nextY = clamp(nextY, -bounds.maxY, bounds.maxY)
-        directionRef.current.y *= -1
-        velocityRef.current.y *= -1
-      }
-
-      positionRef.current = { x: nextX, y: nextY }
-      applyPosition()
-      frameRef.current = window.requestAnimationFrame(tick)
-    }
-
-    const startMotion = () => {
-      cancelFrame()
-      reducedMotionRef.current = motionPreference.matches
-      if (!enabled || reducedMotionRef.current) {
-        centerSurface()
-        return
-      }
-      measureBounds()
-      lastFrameTimeRef.current = null
-      frameRef.current = window.requestAnimationFrame(tick)
-    }
-
-    directionRef.current = randomDirection()
-    reducedMotionRef.current = motionPreference.matches
-    centerSurface()
     measureBounds()
-    startMotion()
-
     const resizeObserver = new ResizeObserver(measureBounds)
     resizeObserver.observe(container)
     resizeObserver.observe(surface)
     window.addEventListener('resize', measureBounds)
-    motionPreference.addEventListener('change', startMotion)
 
-    return () => {
-      cancelFrame()
+    const stopMeasuring = () => {
       resizeObserver.disconnect()
       window.removeEventListener('resize', measureBounds)
-      motionPreference.removeEventListener('change', startMotion)
     }
-  }, [crossingDurationMs, enabled, scaleTo, speedPxPerSecond])
+    if (!enabled || clock.mode !== 'playing') return stopMeasuring
+    const unsubscribe = clock.subscribe((_, deltaMs) => paint(deltaMs))
+    return () => {
+      unsubscribe()
+      stopMeasuring()
+    }
+  }, [clock, crossingDurationMs, direction, enabled, scaleTo, speedPxPerSecond])
 
   return (
     <div
@@ -201,7 +128,8 @@ export function PreventBurnIn({
             '--burn-in-bleed': scaleTo > 0 ? Math.max(0, 1 / scaleTo - 1) : 0,
             translate: '0px 0px',
             transformOrigin: 'center',
-            willChange: enabled ? 'scale, translate' : undefined,
+            willChange:
+              enabled && clock.mode === 'playing' ? 'translate' : undefined,
           } as CSSProperties
         }
       >
