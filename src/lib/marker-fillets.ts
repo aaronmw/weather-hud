@@ -1,4 +1,9 @@
-import { cubicCommand, lerp, type TrendSegment } from './temperature-trend'
+import {
+  cubicCommand,
+  lerp,
+  type TrendPoint,
+  type TrendSegment,
+} from './temperature-trend'
 
 // Split at the contact so the inside of the patch follows the exact trend.
 function contact(
@@ -26,6 +31,7 @@ function contact(
 }
 
 function filletOnSide(
+  marker: TrendPoint,
   branch: TrendSegment[],
   extent: number,
   markerRadius: number,
@@ -33,8 +39,8 @@ function filletOnSide(
   radius: number,
   side: number,
 ) {
-  const marker = branch[0][0]
-  let prefix = `M ${marker.x} ${marker.y}`
+  const start = branch[0][0]
+  let prefix = `M ${start.x} ${start.y}`
   let bestRadius = 0
   let path = ''
 
@@ -129,6 +135,7 @@ export function markerReach(
 
 export function markerFillets(
   segments: TrendSegment[],
+  points: TrendPoint[],
   markers: TrendMarker[],
   lineThickness: number,
   rounding: number,
@@ -153,7 +160,15 @@ export function markerFillets(
       if (!extent) continue
       for (const side of [-1, 1]) {
         paths.push(
-          filletOnSide(branch, extent, markerRadius, halfStroke, radius, side),
+          filletOnSide(
+            points[index],
+            branch,
+            extent,
+            markerRadius,
+            halfStroke,
+            radius,
+            side,
+          ),
         )
       }
     }

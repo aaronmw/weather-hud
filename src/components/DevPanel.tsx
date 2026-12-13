@@ -34,6 +34,8 @@ export interface DevPanelProps extends HudAppearance, ForecastSettings {
   onHideRepeatedIconsChange: (hide: boolean) => void
   smoothing: number
   onSmoothingChange: (value: number) => void
+  showBezierHandles: boolean
+  onShowBezierHandlesChange: (visible: boolean) => void
   lineThickness: number
   onLineThicknessChange: (value: number) => void
   textShadow: string

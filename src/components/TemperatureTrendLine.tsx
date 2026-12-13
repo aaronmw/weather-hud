@@ -10,6 +10,7 @@ import {
   cubicCommand,
   temperatureSegments,
   type TemperaturePoint,
+  type TrendSegment,
 } from '@/lib/temperature-trend'
 import {
   markerFace,
@@ -34,6 +35,7 @@ interface TrendLineProps {
   conditionIcons: IconString[]
   markers: TrendMarker[]
   smoothing: number
+  showBezierHandles: boolean
   lineThickness: number
   markerJoinRounding: number
 }
@@ -51,6 +53,7 @@ export function TemperatureTrendLine({
   markers: requestedMarkers,
   conditionIcons,
   smoothing,
+  showBezierHandles,
   lineThickness,
   markerJoinRounding,
 }: TrendLineProps) {
@@ -77,7 +80,7 @@ export function TemperatureTrendLine({
     y: (y * height) / 100,
   }))
   const markers = size ? requestedMarkers : []
-  const segments = temperatureSegments(pixels, smoothing)
+  const segments = temperatureSegments(pixels, smoothing, lineThickness)
   const start = pixels[0]
   const line = start
     ? `M ${start.x} ${start.y} ${segments.length ? segments.map(cubicCommand).join(' ') : 'h 0'}`
@@ -109,7 +112,13 @@ export function TemperatureTrendLine({
       (byTemperature ? temperaturePalette(colors) : [colors.trend]).some(
         (c) => colorAlpha(c) < 1,
       ))
-  const joins = markerFillets(segments, markers, lineThickness, markerJoinRounding)
+  const joins = markerFillets(
+    segments,
+    pixels,
+    markers,
+    lineThickness,
+    markerJoinRounding,
+  )
   const margin =
     Math.max(lineThickness / 2, ...markers.map(({ radius }) => radius)) +
     strokeWidth +
@@ -334,7 +343,7 @@ export function TemperatureTrendLine({
       '--end-opacity': projectionEndOpacity / 100,
     } as CSSProperties
   }
-  return (
+  const trend = (
     <div
       className={styles.trendLayer}
       data-projection-fade={fadeStyle ? true : undefined}
@@ -348,5 +357,79 @@ export function TemperatureTrendLine({
         {graphic}
       </div>
     </div>
+  )
+
+  const showGuides =
+    process.env.HUD_DEV_PANEL_AVAILABLE === '1' &&
+    showBezierHandles &&
+    size &&
+    segments.length > 0
+
+  // Keep the guides above the marker glyphs and outside the projection mask.
+  return (
+    <>
+      {trend}
+      {showGuides && (
+        <div
+          className={styles.plot}
+          style={{ zIndex: 2 }}
+          aria-hidden
+        >
+          <svg
+            className={styles.line}
+            viewBox={`0 0 ${width} ${height}`}
+            preserveAspectRatio="none"
+          >
+            <BezierGuides segments={segments} />
+          </svg>
+        </div>
+      )}
+    </>
+  )
+}
+
+function BezierGuides({ segments }: { segments: TrendSegment[] }) {
+  const anchors = [segments[0][0], ...segments.map((segment) => segment[3])]
+  const handles = segments.flatMap(([, a, b]) => [a, b])
+  const arms = segments
+    .map(
+      ([start, a, b, end]) =>
+        `M ${start.x} ${start.y} L ${a.x} ${a.y} M ${end.x} ${end.y} L ${b.x} ${b.y}`,
+    )
+    .join(' ')
+
+  return (
+    <g
+      color="#ff3045"
+      stroke="white"
+      strokeWidth={2}
+      fill="currentColor"
+    >
+      <path
+        d={arms}
+        strokeWidth={4}
+      />
+      <path
+        d={arms}
+        stroke="currentColor"
+      />
+      {handles.map(({ x, y }, index) => (
+        <circle
+          key={index}
+          cx={x}
+          cy={y}
+          r={5}
+        />
+      ))}
+      {anchors.map(({ x, y }, index) => (
+        <rect
+          key={index}
+          x={x - 6}
+          y={y - 6}
+          width={12}
+          height={12}
+        />
+      ))}
+    </g>
   )
 }

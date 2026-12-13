@@ -147,6 +147,7 @@ function changeAnimation(key: AnimationKey, enabled: boolean) {
 }
 
 export default function Home() {
+  const [showBezierHandles, setShowBezierHandles] = useState(false)
   const [snapshot, setSnapshot] = useState<WeatherData | null>(null)
   const [refreshFailed, setRefreshFailed] = useState(false)
   const [lastSyncTime, setLastSyncTime] = useState<number | null>(null)
@@ -310,6 +311,8 @@ export default function Home() {
       }
       smoothing={smoothing}
       onSmoothingChange={(smoothing) => updateHudSettings({ smoothing })}
+      showBezierHandles={showBezierHandles}
+      onShowBezierHandlesChange={setShowBezierHandles}
       lineThickness={lineThickness}
       onLineThicknessChange={(lineThickness) =>
         updateHudSettings({ lineThickness })
@@ -379,6 +382,7 @@ export default function Home() {
             markerJoinRounding={markerJoinRounding}
             hideRepeatedIcons={hideRepeatedIcons}
             smoothing={smoothing}
+            showBezierHandles={showBezierHandles}
             lineThickness={lineThickness}
             slots={slots}
             aqiOffsets={aqiOffsets}

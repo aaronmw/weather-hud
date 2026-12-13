@@ -37,6 +37,7 @@ interface ChartProps {
   lineThickness: number
   markerJoinRounding: number
   smoothing: number
+  showBezierHandles: boolean
   slots: (ForecastSlot | null)[]
   aqiOffsets: number[]
 }
@@ -58,6 +59,7 @@ export function TemperatureCurveChart({
   hideRepeatedIcons,
   labelPosition,
   smoothing,
+  showBezierHandles,
   lineThickness,
   markerJoinRounding,
   slots,
@@ -310,6 +312,7 @@ export function TemperatureCurveChart({
               },
             )}
             smoothing={smoothing}
+            showBezierHandles={showBezierHandles}
             lineThickness={lineThickness}
             markerJoinRounding={markerJoinRounding}
           />

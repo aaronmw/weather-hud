@@ -241,6 +241,13 @@ export function mountWeatherPanel(root, model, onScreenshotChange) {
           set: (value) => model().onSmoothingChange(value),
         },
         {
+          kind: 'toggle',
+          id: 'show-bezier-handles',
+          label: 'Show Bézier points and handles',
+          get: () => model().showBezierHandles,
+          set: (value) => model().onShowBezierHandlesChange(value),
+        },
+        {
           kind: 'number',
           id: 'thickness',
           label: 'Line thickness',
