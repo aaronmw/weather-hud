@@ -44,11 +44,13 @@ export function temperatureSegments(
     const width = end.x - points[i].x
     return { width, slope: (end.y - points[i].y) / width }
   })
-  // The first hour of a climb or drop eases into the new slope. Only its
-  // continuations are straight. Allow for roundoff from scaling to pixels.
+  // Identify the whole run before fitting its entrance. Allow for roundoff
+  // from scaling the hourly points to pixels.
+  const continues = intervals.map(
+    ({ slope }, i) => i > 0 && Math.abs(slope - intervals[i - 1].slope) < 1e-9,
+  )
   const straight = intervals.map(
-    ({ slope }, i) =>
-      slope === 0 || (i > 0 && Math.abs(slope - intervals[i - 1].slope) < 1e-9),
+    ({ slope }, i) => slope === 0 || continues[i] || continues[i + 1],
   )
   const tangents = Array<number>(points.length).fill(0)
   const upper = Array<number>(points.length).fill(0)
@@ -112,32 +114,62 @@ export function temperatureSegments(
     ]
   })
 
-  // A flat tangent at the exact corner would have to overshoot the steady
-  // slope to catch up by the next hour. Round across the corner instead.
-  if (strength > 0 && lineThickness > 0) {
-    for (let i = 1; i < intervals.length - 1; i++) {
-      const { slope, width } = intervals[i]
-      if (intervals[i - 1].slope !== 0 || slope === 0) continue
-      if (!straight[i + 1] || intervals[i + 1].slope === 0) continue
+  // Round the turn across the hour. Both outgoing controls lie on the
+  // steady line, so the curve can approach its slope without passing it.
+  if (!strength || !lineThickness) return segments
+  for (let i = 1; i < intervals.length - 1; i++) {
+    const { slope, width } = intervals[i]
+    if (!continues[i + 1] || continues[i] || slope === 0) continue
+    const before = intervals[i - 1]
+    const { x, y } = points[i]
+    const left = segments[i - 1]
+    const right = segments[i]
 
-      const { x, y } = points[i]
-      const reach =
+    if (before.slope * slope < 0 && !straight[i - 1]) {
+      // At a peak or valley, keep the tangent horizontal at the hour.
+      // Intersect it with the steady line to get the outgoing handle.
+      const offset =
         strength *
         Math.min(
-          intervals[i - 1].width / 3,
-          width / 3,
-          (2 * lineThickness) / (3 * Math.abs(slope)),
+          lineThickness / 3,
+          (Math.abs(slope) * width) / 3,
+          (Math.abs(before.slope) * before.width) / 3,
         )
-      // Matching handles on the two original lines give a single turn.
-      // Keep their midpoint within one third of a stroke of the hour.
-      const incoming = { x: x - reach, y }
-      const outgoing = { x: x + reach, y: y + slope * reach }
-      const join = lerp(incoming, outgoing, 0.5)
-      segments[i - 1][2] = incoming
-      segments[i - 1][3] = join
-      segments[i][0] = join
-      segments[i][1] = outgoing
+      const join = { x, y: y + Math.sign(slope) * offset }
+      const inReach = (strength * before.width) / 3
+      const outReach = offset / Math.abs(slope)
+      left[2] = { x: x - inReach, y: join.y }
+      left[3] = right[0] = join
+      right[1] = { x: x + outReach, y: join.y }
+
+      // At a horizontal tangent, curvature scales with the opposite
+      // control's height divided by the square of the handle length.
+      const height = (left[1].y - join.y) * (outReach / inReach) ** 2
+      const fraction = Math.max(
+        0,
+        Math.min(2 / 3, height / (right[3].y - join.y)),
+      )
+      right[2] = lerp(right[1], right[3], fraction)
+      continue
     }
+
+    if (!straight[i - 1]) continue
+    const change = slope - before.slope
+    const reach =
+      strength *
+      Math.min(
+        before.width / 3,
+        width / 3,
+        (2 * lineThickness) / (3 * Math.abs(change)),
+      )
+    // Matching handles on the two original lines give a single turn.
+    // Keep their midpoint within one third of a stroke of the hour.
+    const incoming = { x: x - reach, y: y - before.slope * reach }
+    const outgoing = { x: x + reach, y: y + slope * reach }
+    const join = lerp(incoming, outgoing, 0.5)
+    left[2] = incoming
+    left[3] = right[0] = join
+    right[1] = outgoing
   }
   return segments
 }
